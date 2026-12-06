@@ -44,7 +44,6 @@ const gameState = {
   audio: {
     enabled: true,
     volume: 0.75,
-    ctx: null,
   },
 
   canvas: null,
@@ -76,15 +75,6 @@ const gameState = {
     fpsTimer: 0,
     frameCounter: 0,
   },
-
-  input: {
-    keys: Object.create(null),
-    pointer: {
-      x: 0,
-      y: 0,
-      down: false,
-    },
-  },
 };
 
 /**
@@ -93,26 +83,14 @@ const gameState = {
  */
 function configureCanvas(canvas, ctx) {
   const dpr = window.devicePixelRatio || 1;
-  gameState.dpr = dpr;
-  canvas.width = LOGICAL_WIDTH * dpr;
-  canvas.height = LOGICAL_HEIGHT * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
-/**
- * Convert client pointer coordinates into logical 960x540 canvas coordinates.
- * @param {number} clientX
- * @param {number} clientY
- */
-function getCanvasPoint(clientX, clientY) {
-  const rect = gameState.canvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) {
-    return { x: 0, y: 0 };
+  const targetW = Math.round(LOGICAL_WIDTH * dpr);
+  const targetH = Math.round(LOGICAL_HEIGHT * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH || gameState.dpr !== dpr) {
+    gameState.dpr = dpr;
+    canvas.width = targetW;
+    canvas.height = targetH;
   }
-  return {
-    x: ((clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
-    y: ((clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
-  };
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1325,6 +1303,11 @@ function init() {
 
   configureCanvas(canvas, ctx);
   window.addEventListener('resize', () => configureCanvas(canvas, ctx));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && gameState.screen === GAME_STATES.PLAYING) {
+      setScreen(GAME_STATES.PAUSED);
+    }
+  });
   InputManager.init(canvas, LOGICAL_WIDTH, LOGICAL_HEIGHT, handleActionKey);
 
   loadSoundSettings();
