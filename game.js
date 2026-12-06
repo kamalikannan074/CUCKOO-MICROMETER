@@ -337,6 +337,7 @@ function updatePlaying(dt) {
       playUiTone(290, 0.08);
     },
     onPendulumHit: () => {
+      PressureGauge.addPressure(4);
       playUiTone(420, 0.05);
     },
   });
@@ -903,7 +904,11 @@ function render(ctx) {
       renderBackground(ctx);
       PressureGauge.render(ctx);
       renderHUD(ctx);
-      renderCenteredPrompt(ctx, gameState.gameOverReason, 'Press Enter, Space, or R to Retry, M for Menu');
+      renderCenteredPrompt(
+        ctx,
+        gameState.gameOverReason,
+        `Level ${gameState.currentLevel}  |  Calibrated ${gameState.roundsCompleted}/${gameState.levelConfig ? gameState.levelConfig.requiredRounds : 0}  |  Enter/R: Retry`
+      );
       break;
     case GAME_STATES.VICTORY:
       renderBackground(ctx);
@@ -1051,10 +1056,9 @@ function handleActionKey(code) {
   if (code === 'Enter' || code === 'Space') {
     if (!InputManager.canTriggerAction('confirm', 200)) return;
 
-    if (
-      gameState.screen === GAME_STATES.GAME_OVER ||
-      gameState.screen === GAME_STATES.VICTORY
-    ) {
+    if (gameState.screen === GAME_STATES.GAME_OVER) {
+      startGame(gameState.currentLevel);
+    } else if (gameState.screen === GAME_STATES.VICTORY) {
       startGame(1);
     } else if (gameState.screen === GAME_STATES.LEVEL_COMPLETE) {
       const nextLevel = gameState.currentLevel + 1;
