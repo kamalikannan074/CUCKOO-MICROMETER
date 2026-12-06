@@ -710,55 +710,143 @@ function renderBackground(ctx) {
 function renderHUD(ctx) {
   const config = gameState.levelConfig;
   const accent = config ? config.theme.accent : '#38bdf8';
+  const required = config ? config.requiredRounds : 5;
+  const bridge = BridgeManager.bridges[0];
+  const isAligned = Boolean(bridge && bridge.aligned);
 
   ctx.save();
-  ctx.fillStyle = 'rgba(12, 14, 20, 0.72)';
+  ctx.fillStyle = 'rgba(10, 13, 20, 0.84)';
   ctx.fillRect(0, 0, LOGICAL_WIDTH, 48);
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, 48);
   ctx.lineTo(LOGICAL_WIDTH, 48);
   ctx.stroke();
 
-  ctx.font = '600 14px system-ui, -apple-system, sans-serif';
   ctx.textBaseline = 'middle';
 
+  // 1. Level Indicator Pill
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(12, 10, 212, 28, 6);
+  ctx.fill();
+  ctx.stroke();
+
   ctx.fillStyle = accent;
+  ctx.font = '700 12px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
+  ctx.fillText(`LVL ${gameState.currentLevel}`, 20, 24);
+
+  ctx.fillStyle = '#f1f5f9';
+  ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+  ctx.fillText(config ? config.name : '', 62, 24);
+
+  // 2. Objective Progress Pips + Score
+  const pipStartX = 240;
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+  ctx.fillText('OBJECTIVE', pipStartX, 14);
+
+  for (let i = 0; i < required; i += 1) {
+    const px = pipStartX + i * 16;
+    const filled = i < gameState.roundsCompleted;
+    ctx.fillStyle = filled ? '#10b981' : 'rgba(148, 163, 184, 0.25)';
+    ctx.strokeStyle = filled ? '#6ee7b7' : 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(px, 23, 12, 12, 3);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  const scoreX = pipStartX + required * 16 + 14;
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText(`${gameState.score} PTS`, scoreX, 24);
+
+  // 3. Calibration Display
+  const calX = 468;
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+  ctx.fillText('CALIBRATION', calX, 14);
+
+  ctx.fillStyle = isAligned ? '#6ee7b7' : '#fcd34d';
+  ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillText(
-    `LVL ${gameState.currentLevel}: ${config ? config.name : ''}`,
-    20,
-    24
+    `${MicrometerDial.valueMm.toFixed(2)} / ${MicrometerDial.targetMm.toFixed(2)} mm`,
+    calX,
+    31
   );
 
-  ctx.fillStyle = '#e2e8f0';
-  ctx.textAlign = 'center';
-  const required = config ? config.requiredRounds : 5;
-  ctx.fillText(
-    `CALIBRATED ${gameState.roundsCompleted}/${required}   |   SCORE ${gameState.score}   |   TIME ${GameUtils.formatTime(gameState.levelTimeRemaining)}`,
-    LOGICAL_WIDTH / 2,
-    24
-  );
+  // 4. Compact HUD Pressure Gauge Bar
+  const presX = 642;
+  const presW = 110;
+  const presPct = GameUtils.clamp(PressureGauge.pressure / 100, 0, 1);
+  const presColor =
+    PressureGauge.zone === 'critical' || PressureGauge.zone === 'redline'
+      ? '#ef4444'
+      : PressureGauge.zone === 'warning'
+        ? '#f59e0b'
+        : '#10b981';
 
   ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`PRESSURE ${Math.round(PressureGauge.pressure)}%`, presX, 14);
+
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+  ctx.beginPath();
+  ctx.roundRect(presX, 23, presW, 10, 4);
+  ctx.fill();
+
+  ctx.fillStyle = presColor;
+  ctx.beginPath();
+  ctx.roundRect(presX, 23, Math.max(4, presW * presPct), 10, 4);
+  ctx.fill();
+
+  // 5. Timer & FPS
+  ctx.fillStyle = gameState.levelTimeRemaining <= 10 ? '#fca5a5' : '#e2e8f0';
+  ctx.font = '700 14px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'right';
-  ctx.fillText(`FPS ${gameState.loop.fps}`, LOGICAL_WIDTH - 20, 24);
+  ctx.fillText(
+    GameUtils.formatTime(gameState.levelTimeRemaining),
+    LOGICAL_WIDTH - 68,
+    24
+  );
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`${gameState.loop.fps} FPS`, LOGICAL_WIDTH - 14, 24);
   ctx.restore();
 }
 
 function renderCenteredPrompt(ctx, title, subtitle) {
   ctx.save();
+  const cardW = 460;
+  const cardH = 112;
+  const cardX = (LOGICAL_WIDTH - cardW) / 2;
+  const cardY = (LOGICAL_HEIGHT - cardH) / 2;
+
+  ctx.fillStyle = 'rgba(10, 14, 22, 0.88)';
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, 12);
+  ctx.fill();
+  ctx.stroke();
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 32px system-ui, -apple-system, sans-serif';
-  ctx.fillText(title, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 18);
+  ctx.font = '700 28px system-ui, -apple-system, sans-serif';
+  ctx.fillText(title, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 16);
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '400 16px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '500 14px system-ui, -apple-system, sans-serif';
   ctx.fillText(subtitle, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 20);
   ctx.restore();
 }
@@ -798,6 +886,8 @@ function render(ctx) {
       break;
     case GAME_STATES.LEVEL_COMPLETE:
       renderBackground(ctx);
+      BridgeManager.render(ctx, gameState.levelConfig);
+      MarbleManager.render(ctx, gameState.levelConfig);
       renderHUD(ctx);
       renderCenteredPrompt(
         ctx,

@@ -27,16 +27,38 @@ const MarbleManager = {
   respawnTimer: 0,
   lastEventText: '',
   lastEventTimer: 0,
+  particles: [],
 
   /**
    * Reset marbles and spawn the initial marble for the level.
    */
   reset(levelConfig) {
     this.marbles = [];
+    this.particles = [];
     this.respawnTimer = 0;
     this.lastEventText = '';
     this.lastEventTimer = 0;
     this.spawnMarble(levelConfig);
+  },
+
+  /**
+   * Spawn celebratory or impact spark particles at (x, y).
+   */
+  spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i += 1) {
+      const angle = (i / count) * Math.PI * 2 + GameUtils.randomRange(-0.2, 0.2);
+      const speed = GameUtils.randomRange(55, 165);
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 40,
+        life: GameUtils.randomRange(0.35, 0.75),
+        maxLife: 0.75,
+        radius: GameUtils.randomRange(2, 4),
+        color,
+      });
+    }
   },
 
   /**
@@ -54,6 +76,7 @@ const MarbleManager = {
       grounded: false,
       state: 'active', // 'active' | 'goal' | 'fallen'
       speedMultiplier: speedMult,
+      trail: [],
     });
   },
 
@@ -67,6 +90,15 @@ const MarbleManager = {
     if (this.lastEventTimer > 0) {
       this.lastEventTimer = Math.max(0, this.lastEventTimer - dt);
     }
+
+    // Update celebration/impact particles
+    for (const pt of this.particles) {
+      pt.vy += 260 * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+    }
+    this.particles = this.particles.filter((pt) => pt.life > 0);
 
     if (this.respawnTimer > 0) {
       this.respawnTimer -= dt;
@@ -96,6 +128,12 @@ const MarbleManager = {
 
       // Rolling angular rotation
       m.rotation += (m.vx / m.radius) * dt;
+
+      // Record subtle motion trail
+      m.trail.push({ x: m.x, y: m.y });
+      if (m.trail.length > 7) {
+        m.trail.shift();
+      }
 
       // 1. Static wooden shelf collisions (excluding floor [0] and adjustable bridge [3])
       m.grounded = false;
@@ -214,9 +252,15 @@ const MarbleManager = {
       );
       if (GameUtils.distance(m.x, m.y, closestX, closestY) <= m.radius) {
         m.state = 'goal';
-        this.lastEventText = 'Calibrated Delivery!';
+        this.lastEventText = 'Calibrated Delivery! +150';
         this.lastEventTimer = 1.6;
         this.respawnTimer = 0.85;
+        this.spawnParticles(
+          this.destination.x + this.destination.width / 2,
+          this.destination.y + 10,
+          '#34d399',
+          18
+        );
 
         if (typeof callbacks.onGoal === 'function') {
           callbacks.onGoal(m);
@@ -235,6 +279,7 @@ const MarbleManager = {
         this.lastEventText = 'Marble Dropped!';
         this.lastEventTimer = 1.4;
         this.respawnTimer = 0.9;
+        this.spawnParticles(m.x, Math.min(m.y, floorY - 4), '#fbbf24', 10);
 
         if (typeof callbacks.onFall === 'function') {
           callbacks.onFall(m);
@@ -288,8 +333,17 @@ const MarbleManager = {
     ctx.fillText('GOAL', d.x + d.width / 2, d.y + d.height / 2);
     ctx.restore();
 
-    // 2. Active marbles
+    // 2. Active marbles & subtle motion trails
     for (const m of this.marbles) {
+      for (let i = 0; i < m.trail.length - 1; i += 1) {
+        const tp = m.trail[i];
+        const alpha = ((i + 1) / m.trail.length) * 0.22;
+        ctx.beginPath();
+        ctx.arc(tp.x, tp.y, m.radius * 0.55, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(148, 163, 184, ${alpha.toFixed(3)})`;
+        ctx.fill();
+      }
+
       ctx.save();
       ctx.translate(m.x, m.y);
       ctx.rotate(m.rotation);
@@ -316,6 +370,17 @@ const MarbleManager = {
       ctx.lineWidth = 2;
       ctx.stroke();
 
+      ctx.restore();
+    }
+
+    // 2b. Spark particles
+    for (const pt of this.particles) {
+      ctx.save();
+      ctx.globalAlpha = GameUtils.clamp(pt.life / pt.maxLife, 0, 1);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
