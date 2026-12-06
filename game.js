@@ -221,6 +221,7 @@ function loadLevel(levelNumber) {
   gameState.levelConfig = config;
   gameState.roundsCompleted = 0;
   gameState.levelTimeRemaining = config.timeLimit;
+  MicrometerDial.reset(10.0);
 }
 
 /**
@@ -292,6 +293,8 @@ function updateLoopMetrics(dt) {
 function updatePlaying(dt) {
   gameState.elapsedTime += dt;
   gameState.levelTimeRemaining = Math.max(0, gameState.levelTimeRemaining - dt);
+
+  MicrometerDial.update(dt);
 
   const selected = InputManager.processSelection();
   if (selected) {
@@ -587,7 +590,7 @@ function renderInteractables(ctx) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
-    'Click or Tab: Select Station   |   P / Esc: Pause   |   R: Restart   |   M: Menu',
+    'Drag Dial / Wheel / Arrows: Calibrate   |   Click or Tab: Select   |   P: Pause   |   R: Restart',
     LOGICAL_WIDTH / 2,
     516
   );
@@ -672,11 +675,13 @@ function render(ctx) {
       break;
     case GAME_STATES.PLAYING:
       renderBackground(ctx);
+      MicrometerDial.render(ctx, gameState.levelConfig);
       renderInteractables(ctx);
       renderHUD(ctx);
       break;
     case GAME_STATES.PAUSED:
       renderBackground(ctx);
+      MicrometerDial.render(ctx, gameState.levelConfig);
       renderInteractables(ctx);
       renderHUD(ctx);
       renderCenteredPrompt(ctx, 'Paused', 'Press P or Escape to Resume, R to Restart, M for Menu');
