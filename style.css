@@ -27,9 +27,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 960px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 32px);
+  width: min(960px, calc(100vw - 24px), calc((100dvh - 24px) * 16 / 9));
+  height: auto;
   aspect-ratio: 16 / 9;
   border-radius: 10px;
   overflow: hidden;

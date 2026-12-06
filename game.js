@@ -88,6 +88,22 @@ function configureCanvas(canvas, ctx) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+/**
+ * Convert client pointer coordinates into logical 960x540 canvas coordinates.
+ * @param {number} clientX
+ * @param {number} clientY
+ */
+function getCanvasPoint(clientX, clientY) {
+  const rect = gameState.canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) {
+    return { x: 0, y: 0 };
+  }
+  return {
+    x: ((clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+    y: ((clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /*                               Sound Settings                               */
 /* -------------------------------------------------------------------------- */
@@ -510,9 +526,13 @@ function renderAnimatedClockBackground(ctx) {
 }
 
 function renderBackground(ctx) {
-  const theme = gameState.levelConfig ? gameState.levelConfig.theme : null;
-  ctx.fillStyle = theme ? theme.background : '#181c24';
-  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  GameEnvironment.render(
+    ctx,
+    LOGICAL_WIDTH,
+    LOGICAL_HEIGHT,
+    gameState.elapsedTime,
+    gameState.levelConfig
+  );
 }
 
 function renderHUD(ctx) {
@@ -584,11 +604,6 @@ function render(ctx) {
     case GAME_STATES.PLAYING:
       renderBackground(ctx);
       renderHUD(ctx);
-      renderCenteredPrompt(
-        ctx,
-        gameState.levelConfig.name,
-        `Tolerance: ±${gameState.levelConfig.tolerance} mm  |  Press P to Pause, M for Menu`
-      );
       break;
     case GAME_STATES.PAUSED:
       renderBackground(ctx);
@@ -823,6 +838,23 @@ function init() {
   window.addEventListener('resize', () => configureCanvas(canvas, ctx));
   window.addEventListener('keydown', handleKeyDown);
   window.addEventListener('keyup', handleKeyUp);
+
+  canvas.addEventListener('pointermove', (event) => {
+    const pt = getCanvasPoint(event.clientX, event.clientY);
+    gameState.input.pointer.x = pt.x;
+    gameState.input.pointer.y = pt.y;
+  });
+
+  canvas.addEventListener('pointerdown', (event) => {
+    const pt = getCanvasPoint(event.clientX, event.clientY);
+    gameState.input.pointer.x = pt.x;
+    gameState.input.pointer.y = pt.y;
+    gameState.input.pointer.down = true;
+  });
+
+  window.addEventListener('pointerup', () => {
+    gameState.input.pointer.down = false;
+  });
 
   loadSoundSettings();
   syncSoundUI();
