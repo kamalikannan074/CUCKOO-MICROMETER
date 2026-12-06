@@ -1,0 +1,258 @@
+'use strict';
+
+/**
+ * Marble Physics System:
+ * Manages clockwork marble spawning, gravity, rolling rotation,
+ * wooden platform collisions, pendulum deflection, falling detection,
+ * and destination goal detection.
+ */
+const MarbleManager = {
+  GRAVITY: 760, // px/s^2
+  BASE_ROLL_SPEED: 132, // px/s
+  RESTITUTION: 0.28,
+
+  marbles: [],
+  spawnPoint: { x: 132, y: 184 },
+
+  /**
+   * Brass cuckoo receiver cup on the lower-right shelf.
+   */
+  destination: {
+    x: 820,
+    y: 336,
+    width: 56,
+    height: 46,
+  },
+
+  respawnTimer: 0,
+  lastEventText: '',
+  lastEventTimer: 0,
+
+  /**
+   * Reset marbles and spawn the initial marble for the level.
+   */
+  reset(levelConfig) {
+    this.marbles = [];
+    this.respawnTimer = 0;
+    this.lastEventText = '';
+    this.lastEventTimer = 0;
+    this.spawnMarble(levelConfig);
+  },
+
+  /**
+   * Create and add a new marble at the upper-left loft.
+   */
+  spawnMarble(levelConfig) {
+    const speedMult = levelConfig ? levelConfig.speedMultiplier : 1.0;
+    this.marbles.push({
+      x: this.spawnPoint.x,
+      y: this.spawnPoint.y,
+      vx: this.BASE_ROLL_SPEED * speedMult * 0.5,
+      vy: 0,
+      radius: 12,
+      rotation: 0,
+      grounded: false,
+      state: 'active', // 'active' | 'goal' | 'fallen'
+      speedMultiplier: speedMult,
+    });
+  },
+
+  /**
+   * Update all active marbles, handle collisions, falling, and destination detection.
+   * @param {number} dt
+   * @param {object|null} levelConfig
+   * @param {{ onGoal?: Function, onFall?: Function, onPendulumHit?: Function }} callbacks
+   */
+  update(dt, levelConfig, callbacks = {}) {
+    if (this.lastEventTimer > 0) {
+      this.lastEventTimer = Math.max(0, this.lastEventTimer - dt);
+    }
+
+    if (this.respawnTimer > 0) {
+      this.respawnTimer -= dt;
+      if (this.respawnTimer <= 0) {
+        this.spawnMarble(levelConfig);
+      }
+    }
+
+    for (const m of this.marbles) {
+      if (m.state !== 'active') continue;
+
+      const prevY = m.y;
+
+      // Gravity
+      m.vy += this.GRAVITY * dt;
+
+      // Gentle rolling drive when grounded
+      if (m.grounded) {
+        const targetVx = this.BASE_ROLL_SPEED * m.speedMultiplier;
+        m.vx = GameUtils.lerp(m.vx, targetVx, Math.min(1, dt * 4.5));
+      }
+
+      // Integrate position
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+
+      // Rolling angular rotation
+      m.rotation += (m.vx / m.radius) * dt;
+
+      // Platform collisions (top-surface landing for shelves, excluding bottom floor)
+      m.grounded = false;
+      for (let i = 1; i < GameEnvironment.platforms.length; i += 1) {
+        const plat = GameEnvironment.platforms[i];
+        const withinX =
+          m.x + m.radius * 0.45 >= plat.x &&
+          m.x - m.radius * 0.45 <= plat.x + plat.width;
+
+        if (!withinX) continue;
+
+        const prevBottom = prevY + m.radius;
+        const currBottom = m.y + m.radius;
+
+        if (m.vy >= 0 && prevBottom <= plat.y + 8 && currBottom >= plat.y) {
+          m.y = plat.y - m.radius;
+          if (m.vy > 150) {
+            m.vy = -m.vy * this.RESTITUTION;
+          } else {
+            m.vy = 0;
+            m.grounded = true;
+          }
+        }
+      }
+
+      // Pendulum bob collision
+      const hitPendulum = PendulumManager.checkCircleCollision(m);
+      if (hitPendulum) {
+        const dx = m.x - hitPendulum.bobX;
+        const dy = m.y - hitPendulum.bobY;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        // Separate marble from pendulum bob
+        const overlap = m.radius + hitPendulum.bobRadius - dist;
+        if (overlap > 0) {
+          m.x += nx * overlap;
+          m.y += ny * overlap;
+        }
+
+        // Apply deflection impulse
+        m.vx = nx * 190 + hitPendulum.angularVelocity * 45;
+        m.vy = Math.min(ny * 190, -120);
+        m.grounded = false;
+
+        if (typeof callbacks.onPendulumHit === 'function') {
+          callbacks.onPendulumHit(m, hitPendulum);
+        }
+      }
+
+      // Destination detection
+      const closestX = GameUtils.clamp(
+        m.x,
+        this.destination.x,
+        this.destination.x + this.destination.width
+      );
+      const closestY = GameUtils.clamp(
+        m.y,
+        this.destination.y,
+        this.destination.y + this.destination.height
+      );
+      if (GameUtils.distance(m.x, m.y, closestX, closestY) <= m.radius) {
+        m.state = 'goal';
+        this.lastEventText = 'Calibrated Delivery!';
+        this.lastEventTimer = 1.6;
+        this.respawnTimer = 0.85;
+
+        if (typeof callbacks.onGoal === 'function') {
+          callbacks.onGoal(m);
+        }
+        continue;
+      }
+
+      // Falling detection (hits workbench floor y=492 or exits screen bounds)
+      const floorY = GameEnvironment.platforms[0].y;
+      if (
+        m.y + m.radius >= floorY ||
+        m.x < -m.radius * 2 ||
+        m.x > 960 + m.radius * 2
+      ) {
+        m.state = 'fallen';
+        this.lastEventText = 'Marble Dropped!';
+        this.lastEventTimer = 1.4;
+        this.respawnTimer = 0.9;
+
+        if (typeof callbacks.onFall === 'function') {
+          callbacks.onFall(m);
+        }
+      }
+    }
+
+    // Keep only active marbles for rendering
+    this.marbles = this.marbles.filter((m) => m.state === 'active');
+  },
+
+  /**
+   * Render the destination receiver cup, marbles, and brief status feedback.
+   */
+  render(ctx) {
+    // 1. Destination receiver cup on lower-right shelf
+    const d = this.destination;
+    ctx.save();
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(d.x, d.y, d.width, d.height, [4, 4, 10, 10]);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#a7f3d0';
+    ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('GOAL', d.x + d.width / 2, d.y + d.height / 2);
+    ctx.restore();
+
+    // 2. Active marbles
+    for (const m of this.marbles) {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(m.rotation);
+
+      // Metallic steel-brass marble body
+      const grad = ctx.createRadialGradient(-4, -4, 2, 0, 0, m.radius);
+      grad.addColorStop(0, '#f8fafc');
+      grad.addColorStop(0.45, '#94a3b8');
+      grad.addColorStop(1, '#334155');
+
+      ctx.beginPath();
+      ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.stroke();
+
+      // Engraved rotation seam so rolling is clearly visible
+      ctx.beginPath();
+      ctx.moveTo(-m.radius + 2, 0);
+      ctx.lineTo(m.radius - 2, 0);
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // 3. Transient feedback banner
+    if (this.lastEventTimer > 0 && this.lastEventText) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, this.lastEventTimer);
+      ctx.fillStyle = this.lastEventText.includes('Dropped') ? '#fca5a5' : '#6ee7b7';
+      ctx.font = '700 16px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(this.lastEventText, 480, 78);
+      ctx.restore();
+    }
+  },
+};

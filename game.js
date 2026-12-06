@@ -223,6 +223,7 @@ function loadLevel(levelNumber) {
   gameState.levelTimeRemaining = config.timeLimit;
   MicrometerDial.reset(10.0);
   PendulumManager.reset(config);
+  MarbleManager.reset(config);
 }
 
 /**
@@ -297,6 +298,32 @@ function updatePlaying(dt) {
 
   MicrometerDial.update(dt);
   PendulumManager.update(dt);
+  MarbleManager.update(dt, gameState.levelConfig, {
+    onGoal: () => {
+      gameState.streak += 1;
+      gameState.roundsCompleted += 1;
+      gameState.score += 150 + (gameState.streak - 1) * 25;
+      playUiTone(880, 0.12);
+
+      if (
+        gameState.levelConfig &&
+        gameState.roundsCompleted >= gameState.levelConfig.requiredRounds
+      ) {
+        if (gameState.currentLevel >= LEVEL_CONFIGS.length) {
+          setScreen(GAME_STATES.VICTORY);
+        } else {
+          setScreen(GAME_STATES.LEVEL_COMPLETE);
+        }
+      }
+    },
+    onFall: () => {
+      gameState.streak = 0;
+      playUiTone(220, 0.14);
+    },
+    onPendulumHit: () => {
+      playUiTone(420, 0.05);
+    },
+  });
 
   const selected = InputManager.processSelection();
   if (selected) {
@@ -680,6 +707,7 @@ function render(ctx) {
       PendulumManager.render(ctx);
       MicrometerDial.render(ctx, gameState.levelConfig);
       renderInteractables(ctx);
+      MarbleManager.render(ctx);
       renderHUD(ctx);
       break;
     case GAME_STATES.PAUSED:
@@ -687,6 +715,7 @@ function render(ctx) {
       PendulumManager.render(ctx);
       MicrometerDial.render(ctx, gameState.levelConfig);
       renderInteractables(ctx);
+      MarbleManager.render(ctx);
       renderHUD(ctx);
       renderCenteredPrompt(ctx, 'Paused', 'Press P or Escape to Resume, R to Restart, M for Menu');
       break;
