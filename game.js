@@ -237,14 +237,27 @@ function startGame(levelNumber = 1) {
 }
 
 /**
- * Toggle between PLAYING and PAUSED states.
+ * Toggle between PLAYING and PAUSED states with debounce protection.
  */
 function togglePause() {
+  if (!InputManager.canTriggerAction('pause', 200)) return;
+
   if (gameState.screen === GAME_STATES.PLAYING) {
+    playUiTone(480, 0.05);
     setScreen(GAME_STATES.PAUSED);
   } else if (gameState.screen === GAME_STATES.PAUSED) {
+    playUiTone(620, 0.05);
     setScreen(GAME_STATES.PLAYING);
   }
+}
+
+/**
+ * Restart the current level cleanly with debounce protection.
+ */
+function restartCurrentLevel() {
+  if (!InputManager.canTriggerAction('restart', 350)) return;
+  playUiTone(700, 0.07);
+  startGame(gameState.currentLevel);
 }
 
 /**
@@ -280,6 +293,11 @@ function updatePlaying(dt) {
   gameState.elapsedTime += dt;
   gameState.levelTimeRemaining = Math.max(0, gameState.levelTimeRemaining - dt);
 
+  const selected = InputManager.processSelection();
+  if (selected) {
+    playUiTone(740, 0.04);
+  }
+
   if (gameState.levelTimeRemaining <= 0) {
     setScreen(GAME_STATES.GAME_OVER);
   }
@@ -308,6 +326,8 @@ function update(dt) {
     default:
       break;
   }
+
+  InputManager.endFrame();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -525,6 +545,55 @@ function renderAnimatedClockBackground(ctx) {
   ctx.restore();
 }
 
+/**
+ * Render interactive clockwork stations on the wooden platforms with hover/selection feedback.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderInteractables(ctx) {
+  for (const item of InputManager.interactables) {
+    const isSelected = InputManager.selectedId === item.id;
+    const isHovered = InputManager.hoveredId === item.id;
+
+    ctx.save();
+    ctx.fillStyle = isSelected
+      ? 'rgba(245, 158, 11, 0.22)'
+      : isHovered
+        ? 'rgba(56, 189, 248, 0.16)'
+        : 'rgba(15, 23, 42, 0.62)';
+    ctx.strokeStyle = isSelected
+      ? '#fbbf24'
+      : isHovered
+        ? '#38bdf8'
+        : 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = isSelected ? 2.5 : 1.5;
+
+    ctx.beginPath();
+    ctx.roundRect(item.x, item.y, item.width, item.height, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isSelected ? '#fef3c7' : '#e2e8f0';
+    ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(item.label, item.x + item.width / 2, item.y + item.height / 2);
+    ctx.restore();
+  }
+
+  // Subtle controls legend on workbench floor
+  ctx.save();
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
+  ctx.font = '500 12px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    'Click or Tab: Select Station   |   P / Esc: Pause   |   R: Restart   |   M: Menu',
+    LOGICAL_WIDTH / 2,
+    516
+  );
+  ctx.restore();
+}
+
 function renderBackground(ctx) {
   GameEnvironment.render(
     ctx,
@@ -603,12 +672,14 @@ function render(ctx) {
       break;
     case GAME_STATES.PLAYING:
       renderBackground(ctx);
+      renderInteractables(ctx);
       renderHUD(ctx);
       break;
     case GAME_STATES.PAUSED:
       renderBackground(ctx);
+      renderInteractables(ctx);
       renderHUD(ctx);
-      renderCenteredPrompt(ctx, 'Paused', 'Press P or Escape to Resume, M for Menu');
+      renderCenteredPrompt(ctx, 'Paused', 'Press P or Escape to Resume, R to Restart, M for Menu');
       break;
     case GAME_STATES.LEVEL_COMPLETE:
       renderBackground(ctx);
@@ -762,10 +833,10 @@ function bindMenuEvents() {
   });
 }
 
-function handleKeyDown(event) {
-  gameState.input.keys[event.code] = true;
+function handleActionKey(code) {
+  if (code === 'Enter' || code === 'Space') {
+    if (!InputManager.canTriggerAction('confirm', 200)) return;
 
-  if (event.code === 'Enter' || event.code === 'Space') {
     if (
       gameState.screen === GAME_STATES.GAME_OVER ||
       gameState.screen === GAME_STATES.VICTORY
@@ -780,7 +851,7 @@ function handleKeyDown(event) {
         setScreen(GAME_STATES.VICTORY);
       }
     }
-  } else if (event.code === 'KeyP' || event.code === 'Escape') {
+  } else if (code === 'KeyP' || code === 'Escape') {
     if (
       gameState.screen === GAME_STATES.INSTRUCTIONS ||
       gameState.screen === GAME_STATES.LEVEL_SELECT
@@ -789,7 +860,16 @@ function handleKeyDown(event) {
     } else {
       togglePause();
     }
-  } else if (event.code === 'KeyM') {
+  } else if (code === 'KeyR') {
+    if (
+      gameState.screen === GAME_STATES.PLAYING ||
+      gameState.screen === GAME_STATES.PAUSED ||
+      gameState.screen === GAME_STATES.GAME_OVER ||
+      gameState.screen === GAME_STATES.VICTORY
+    ) {
+      restartCurrentLevel();
+    }
+  } else if (code === 'KeyM') {
     if (
       gameState.screen === GAME_STATES.PLAYING ||
       gameState.screen === GAME_STATES.PAUSED ||
@@ -799,10 +879,6 @@ function handleKeyDown(event) {
       resetGame();
     }
   }
-}
-
-function handleKeyUp(event) {
-  gameState.input.keys[event.code] = false;
 }
 
 /**
@@ -836,25 +912,7 @@ function init() {
 
   configureCanvas(canvas, ctx);
   window.addEventListener('resize', () => configureCanvas(canvas, ctx));
-  window.addEventListener('keydown', handleKeyDown);
-  window.addEventListener('keyup', handleKeyUp);
-
-  canvas.addEventListener('pointermove', (event) => {
-    const pt = getCanvasPoint(event.clientX, event.clientY);
-    gameState.input.pointer.x = pt.x;
-    gameState.input.pointer.y = pt.y;
-  });
-
-  canvas.addEventListener('pointerdown', (event) => {
-    const pt = getCanvasPoint(event.clientX, event.clientY);
-    gameState.input.pointer.x = pt.x;
-    gameState.input.pointer.y = pt.y;
-    gameState.input.pointer.down = true;
-  });
-
-  window.addEventListener('pointerup', () => {
-    gameState.input.pointer.down = false;
-  });
+  InputManager.init(canvas, LOGICAL_WIDTH, LOGICAL_HEIGHT, handleActionKey);
 
   loadSoundSettings();
   syncSoundUI();
