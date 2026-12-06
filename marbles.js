@@ -13,12 +13,24 @@ const MarbleManager = {
 
   marbles: [],
   spawnPoint: { x: 132, y: 184 },
+  spawnPointRight: { x: 816, y: 184 },
+  nextRouteIndex: 0,
 
   /**
-   * Brass cuckoo receiver cup on the lower-right shelf.
+   * Brass cuckoo receiver cup on the lower-right shelf (Route A).
    */
   destination: {
     x: 820,
+    y: 336,
+    width: 56,
+    height: 46,
+  },
+
+  /**
+   * Secondary receiver cup on the lower-left shelf (Route B, Level 3+).
+   */
+  destinationLeft: {
+    x: 78,
     y: 336,
     width: 56,
     height: 46,
@@ -36,6 +48,7 @@ const MarbleManager = {
     this.marbles = [];
     this.particles = [];
     this.respawnTimer = 0;
+    this.nextRouteIndex = 0;
     this.lastEventText = '';
     this.lastEventTimer = 0;
     this.spawnMarble(levelConfig);
@@ -66,11 +79,19 @@ const MarbleManager = {
    */
   spawnMarble(levelConfig) {
     const speedMult = levelConfig ? levelConfig.speedMultiplier : 1.0;
+    const routes = levelConfig && levelConfig.marbleRoutes ? levelConfig.marbleRoutes : 1;
+    const useRightRoute = routes >= 2 && this.nextRouteIndex % 2 === 1;
+    this.nextRouteIndex += 1;
+
+    const dir = useRightRoute ? -1 : 1;
+    const spawn = useRightRoute ? this.spawnPointRight : this.spawnPoint;
+
     this.marbles.push({
-      x: this.spawnPoint.x,
-      y: this.spawnPoint.y,
-      vx: this.BASE_ROLL_SPEED * speedMult * 0.5,
+      x: spawn.x,
+      y: spawn.y,
+      vx: this.BASE_ROLL_SPEED * speedMult * 0.5 * dir,
       vy: 0,
+      direction: dir,
       radius: 12,
       rotation: 0,
       grounded: false,
@@ -116,9 +137,9 @@ const MarbleManager = {
       // Gravity
       m.vy += this.GRAVITY * dt;
 
-      // Gentle rolling drive when grounded
+      // Gentle rolling drive when grounded (respects route direction)
       if (m.grounded) {
-        const targetVx = this.BASE_ROLL_SPEED * m.speedMultiplier;
+        const targetVx = this.BASE_ROLL_SPEED * m.speedMultiplier * (m.direction || 1);
         m.vx = GameUtils.lerp(m.vx, targetVx, Math.min(1, dt * 4.5));
       }
 
@@ -166,16 +187,24 @@ const MarbleManager = {
         const prevBottom = prevY + m.radius;
         const currBottom = m.y + m.radius;
 
-        // Side-wall collision if bridge is raised in the marble's path
+        // Side-wall collision if bridge is raised in the marble's path (left or right)
         const hitLeftWall =
+          m.vx > 0 &&
           prevX + m.radius <= narrow.x + 6 &&
           m.x + m.radius >= narrow.x &&
           m.y + m.radius > narrow.y + 5 &&
           m.y - m.radius < narrow.y + narrow.height;
 
-        if (hitLeftWall) {
-          m.x = narrow.x - m.radius;
-          m.vx = -Math.abs(m.vx) * 0.55;
+        const hitRightWall =
+          m.vx < 0 &&
+          prevX - m.radius >= narrow.x + narrow.width - 6 &&
+          m.x - m.radius <= narrow.x + narrow.width &&
+          m.y + m.radius > narrow.y + 5 &&
+          m.y - m.radius < narrow.y + narrow.height;
+
+        if (hitLeftWall || hitRightWall) {
+          m.x = hitLeftWall ? narrow.x - m.radius : narrow.x + narrow.width + m.radius;
+          m.vx = hitLeftWall ? -Math.abs(m.vx) * 0.55 : Math.abs(m.vx) * 0.55;
           m.grounded = false;
           this.lastEventText = 'Bridge Too High — Blocked!';
           this.lastEventTimer = 1.3;
@@ -191,13 +220,15 @@ const MarbleManager = {
           m.y = narrow.y - m.radius;
 
           if (bridge.aligned) {
-            // Correct calibration: stable roll across to the right shelf
+            // Correct calibration: stable roll across in the marble's route direction
             if (m.vy > 150) {
               m.vy = -m.vy * this.RESTITUTION;
             } else {
               m.vy = 0;
               m.grounded = true;
-              m.vx = Math.max(m.vx, this.BASE_ROLL_SPEED * m.speedMultiplier * 1.06);
+              const dir = m.direction || 1;
+              const minRoll = this.BASE_ROLL_SPEED * m.speedMultiplier * 1.06;
+              m.vx = dir > 0 ? Math.max(m.vx, minRoll) : Math.min(m.vx, -minRoll);
             }
           } else {
             // Incorrect calibration: unstable bounce & slowed/deflected roll
@@ -257,34 +288,34 @@ const MarbleManager = {
         }
       }
 
-      // Destination detection
-      const closestX = GameUtils.clamp(
-        m.x,
-        this.destination.x,
-        this.destination.x + this.destination.width
-      );
-      const closestY = GameUtils.clamp(
-        m.y,
-        this.destination.y,
-        this.destination.y + this.destination.height
-      );
-      if (GameUtils.distance(m.x, m.y, closestX, closestY) <= m.radius) {
-        m.state = 'goal';
-        this.lastEventText = 'Calibrated Delivery! +150';
-        this.lastEventTimer = 1.6;
-        this.respawnTimer = 0.85;
-        this.spawnParticles(
-          this.destination.x + this.destination.width / 2,
-          this.destination.y + 10,
-          '#34d399',
-          18
-        );
+      // Destination detection (Route A right cup, or Route B left cup on Level 3+)
+      const routes = levelConfig && levelConfig.marbleRoutes ? levelConfig.marbleRoutes : 1;
+      const goalTargets = routes >= 2 ? [this.destination, this.destinationLeft] : [this.destination];
 
-        if (typeof callbacks.onGoal === 'function') {
-          callbacks.onGoal(m);
+      let reachedGoal = false;
+      for (const goalRect of goalTargets) {
+        const closestX = GameUtils.clamp(m.x, goalRect.x, goalRect.x + goalRect.width);
+        const closestY = GameUtils.clamp(m.y, goalRect.y, goalRect.y + goalRect.height);
+        if (GameUtils.distance(m.x, m.y, closestX, closestY) <= m.radius) {
+          m.state = 'goal';
+          this.lastEventText = 'Calibrated Delivery! +150';
+          this.lastEventTimer = 1.6;
+          this.respawnTimer = 0.85;
+          this.spawnParticles(
+            goalRect.x + goalRect.width / 2,
+            goalRect.y + 10,
+            '#34d399',
+            18
+          );
+
+          if (typeof callbacks.onGoal === 'function') {
+            callbacks.onGoal(m);
+          }
+          reachedGoal = true;
+          break;
         }
-        continue;
       }
+      if (reachedGoal) continue;
 
       // Falling detection (hits workbench floor y=492 or exits screen bounds)
       const floorY = GameEnvironment.platforms[0].y;
@@ -333,23 +364,27 @@ const MarbleManager = {
       ctx.restore();
     }
 
-    // 1. Destination receiver cup on lower-right shelf
-    const d = this.destination;
-    ctx.save();
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
-    ctx.strokeStyle = '#34d399';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(d.x, d.y, d.width, d.height, [4, 4, 10, 10]);
-    ctx.fill();
-    ctx.stroke();
+    // 1. Destination receiver cup(s)
+    const routes = levelConfig && levelConfig.marbleRoutes ? levelConfig.marbleRoutes : 1;
+    const goalCups = routes >= 2 ? [this.destination, this.destinationLeft] : [this.destination];
 
-    ctx.fillStyle = '#a7f3d0';
-    ctx.font = '700 10px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('GOAL', d.x + d.width / 2, d.y + d.height / 2);
-    ctx.restore();
+    for (const d of goalCups) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(d.x, d.y, d.width, d.height, [4, 4, 10, 10]);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#a7f3d0';
+      ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('GOAL', d.x + d.width / 2, d.y + d.height / 2);
+      ctx.restore();
+    }
 
     // 2. Active marbles & subtle motion trails
     for (const m of this.marbles) {

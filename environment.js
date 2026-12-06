@@ -20,8 +20,8 @@ const GameEnvironment = {
     { x: 320, y: 284, width: 268, height: 14, style: 'shelf' },
     // Upper-left attic loft
     { x: 110, y: 214, width: 175, height: 20, style: 'shelf' },
-    // Upper-right attic loft
-    { x: 675, y: 214, width: 175, height: 20, style: 'shelf' },
+    // Upper-right attic loft (extended inward to x=622 for Route B)
+    { x: 622, y: 214, width: 228, height: 20, style: 'shelf' },
   ],
 
   /**
@@ -52,23 +52,47 @@ const GameEnvironment = {
   renderAtticBackdrop(ctx, width, height, time, levelConfig) {
     const accent = levelConfig ? levelConfig.theme.accent : '#f59e0b';
 
-    // Warm dark attic gradient
+    // Warm dark attic gradient (or cool indigo Twin Pendulum Laboratory on Level 3+)
+    const isLab = levelConfig && levelConfig.id >= 3;
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, '#12151f');
-    bgGrad.addColorStop(0.55, '#1b1e29');
-    bgGrad.addColorStop(1, '#14131a');
+    if (isLab) {
+      bgGrad.addColorStop(0, '#0f1324');
+      bgGrad.addColorStop(0.55, '#171c33');
+      bgGrad.addColorStop(1, '#111424');
+    } else {
+      bgGrad.addColorStop(0, '#12151f');
+      bgGrad.addColorStop(0.55, '#1b1e29');
+      bgGrad.addColorStop(1, '#14131a');
+    }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle vertical timber wall planks
+    // Laboratory blueprint calibration grid (Level 3+) or timber wall planks
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 224, 178, 0.04)';
-    ctx.lineWidth = 1;
-    for (let x = 48; x < width; x += 64) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
+    if (isLab) {
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.06)';
+      ctx.lineWidth = 1;
+      for (let x = 32; x < width; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      for (let y = 64; y < height; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = 'rgba(255, 224, 178, 0.04)';
+      ctx.lineWidth = 1;
+      for (let x = 48; x < width; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
     }
     ctx.restore();
 
@@ -115,7 +139,10 @@ const GameEnvironment = {
     // High-Pressure Chamber copper boiler pipes on Level 2+
     if (levelConfig && levelConfig.id >= 2) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(217, 119, 6, 0.38)';
+      ctx.strokeStyle =
+        levelConfig.id >= 3
+          ? 'rgba(167, 139, 250, 0.35)'
+          : 'rgba(217, 119, 6, 0.38)';
       ctx.lineWidth = 8;
       ctx.beginPath();
       ctx.moveTo(270, 62);
@@ -124,6 +151,25 @@ const GameEnvironment = {
       ctx.moveTo(690, 62);
       ctx.lineTo(690, 140);
       ctx.lineTo(524, 140);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Laboratory bell-jar & vernier bench silhouettes on Level 3+
+    if (isLab) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.25)';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.05)';
+      ctx.lineWidth = 2;
+      // Left bench bell jar
+      ctx.beginPath();
+      ctx.roundRect(172, 336, 36, 46, [18, 18, 2, 2]);
+      ctx.fill();
+      ctx.stroke();
+      // Right bench bell jar
+      ctx.beginPath();
+      ctx.roundRect(752, 336, 36, 46, [18, 18, 2, 2]);
+      ctx.fill();
       ctx.stroke();
       ctx.restore();
     }

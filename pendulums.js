@@ -61,8 +61,8 @@ const PendulumManager = {
       };
     });
 
-    // Add a faster center-upper escapement pendulum on Level 3+
-    if (levelConfig && levelConfig.id >= 3) {
+    // Add a faster center-upper escapement pendulum on Level 4+
+    if (levelConfig && levelConfig.id >= 4) {
       const centerCfg = {
         id: 'center_pendulum',
         pivotX: 480,

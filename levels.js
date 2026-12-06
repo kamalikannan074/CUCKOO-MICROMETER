@@ -46,8 +46,8 @@ const LEVEL_CONFIGS = [
   },
   {
     id: 3,
-    name: 'Escapement Sprint',
-    description: 'Fine-grain measurements under a ticking deadline.',
+    name: 'Twin Pendulum Laboratory',
+    description: 'Two independent pendulums, three micrometer nodes, and dual marble routes.',
     targetScore: 1600,
     requiredRounds: 9,
     timeLimit: 70,
@@ -57,9 +57,10 @@ const LEVEL_CONFIGS = [
     stationaryPendulums: false,
     hasCuckooWeights: true,
     micrometerNodes: 3,
+    bridgeSections: 2,
     marbleRoutes: 2,
     theme: {
-      background: '#1b1824',
+      background: '#15182b',
       accent: '#a78bfa',
     },
   },
