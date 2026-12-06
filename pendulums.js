@@ -8,6 +8,7 @@
 const PendulumManager = {
   pendulums: [],
   speedMultiplier: 1.0,
+  stationary: false,
   showBounds: false,
 
   /**
@@ -42,16 +43,23 @@ const PendulumManager = {
    */
   reset(levelConfig) {
     this.speedMultiplier = levelConfig ? levelConfig.speedMultiplier : 1.0;
+    this.stationary = Boolean(levelConfig && levelConfig.stationaryPendulums);
 
-    this.pendulums = this.defaultConfigs.map((cfg) => ({
-      ...cfg,
-      time: 0,
-      angle: Math.sin(cfg.phase) * cfg.maxAngle,
-      angularVelocity: 0,
-      bobX: cfg.pivotX + Math.sin(Math.sin(cfg.phase) * cfg.maxAngle) * cfg.length,
-      bobY: cfg.pivotY + Math.cos(Math.sin(cfg.phase) * cfg.maxAngle) * cfg.length,
-      trail: [],
-    }));
+    this.pendulums = this.defaultConfigs.map((cfg) => {
+      const startAngle = this.stationary
+        ? 0
+        : Math.sin(cfg.phase) * cfg.maxAngle;
+      return {
+        ...cfg,
+        maxAngle: this.stationary ? 0 : cfg.maxAngle,
+        time: 0,
+        angle: startAngle,
+        angularVelocity: 0,
+        bobX: cfg.pivotX + Math.sin(startAngle) * cfg.length,
+        bobY: cfg.pivotY + Math.cos(startAngle) * cfg.length,
+        trail: [],
+      };
+    });
 
     // Add a faster center-upper escapement pendulum on Level 3+
     if (levelConfig && levelConfig.id >= 3) {
@@ -91,6 +99,8 @@ const PendulumManager = {
    * @param {number} dt
    */
   update(dt) {
+    if (this.stationary) return;
+
     for (const p of this.pendulums) {
       p.time += dt;
       const omega = p.baseSpeed * this.speedMultiplier;

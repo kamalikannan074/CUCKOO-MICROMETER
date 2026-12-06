@@ -165,6 +165,29 @@ const BridgeManager = {
         : 'rgba(239, 68, 68, 0.25)';
       ctx.fillRect(narrow.x, narrow.y - 2, narrow.width, 4);
 
+      // Two-node micrometer caliper pins on the bridge ends
+      const nodeCount = levelConfig && levelConfig.micrometerNodes ? levelConfig.micrometerNodes : 2;
+      const nodePositions =
+        nodeCount === 2
+          ? [b.x + 28, b.x + b.width - 28]
+          : [b.x + 28, b.x + b.width / 2, b.x + b.width - 28];
+
+      nodePositions.forEach((nx, idx) => {
+        ctx.beginPath();
+        ctx.arc(nx, b.y + b.height / 2, 6, 0, Math.PI * 2);
+        ctx.fillStyle = b.aligned ? '#10b981' : '#f59e0b';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#fef3c7';
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 8px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`N${idx + 1}`, nx, b.y + b.height / 2);
+      });
+
       // 3. Target vs Current readout badge above bridge
       ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textAlign = 'center';

@@ -7,14 +7,18 @@
 const LEVEL_CONFIGS = [
   {
     id: 1,
-    name: 'Workshop Warmup',
-    description: 'Calibrate the cuckoo clockwork with generous tolerances.',
+    name: "Clockmaker's Training Attic",
+    description: 'Two-node micrometer, stationary pendulums, and one marble route.',
     targetScore: 500,
     requiredRounds: 5,
     timeLimit: 60,
     tolerance: 0.5, // mm
     cuckooInterval: 4.5, // seconds
     speedMultiplier: 1.0,
+    stationaryPendulums: true,
+    hasCuckooWeights: false,
+    micrometerNodes: 2,
+    marbleRoutes: 1,
     theme: {
       background: '#181c24',
       accent: '#38bdf8',
@@ -30,6 +34,10 @@ const LEVEL_CONFIGS = [
     tolerance: 0.3,
     cuckooInterval: 3.8,
     speedMultiplier: 1.2,
+    stationaryPendulums: false,
+    hasCuckooWeights: true,
+    micrometerNodes: 2,
+    marbleRoutes: 1,
     theme: {
       background: '#1a1b26',
       accent: '#f59e0b',
@@ -45,6 +53,10 @@ const LEVEL_CONFIGS = [
     tolerance: 0.18,
     cuckooInterval: 3.2,
     speedMultiplier: 1.45,
+    stationaryPendulums: false,
+    hasCuckooWeights: true,
+    micrometerNodes: 3,
+    marbleRoutes: 2,
     theme: {
       background: '#1b1824',
       accent: '#a78bfa',
@@ -60,6 +72,10 @@ const LEVEL_CONFIGS = [
     tolerance: 0.1,
     cuckooInterval: 2.6,
     speedMultiplier: 1.7,
+    stationaryPendulums: false,
+    hasCuckooWeights: true,
+    micrometerNodes: 3,
+    marbleRoutes: 2,
     theme: {
       background: '#1f1720',
       accent: '#fb7185',

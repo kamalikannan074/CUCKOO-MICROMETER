@@ -735,7 +735,7 @@ function render(ctx) {
       MicrometerDial.render(ctx, gameState.levelConfig);
       PressureGauge.render(ctx);
       renderInteractables(ctx);
-      MarbleManager.render(ctx);
+      MarbleManager.render(ctx, gameState.levelConfig);
       renderHUD(ctx);
       break;
     case GAME_STATES.PAUSED:
@@ -745,7 +745,7 @@ function render(ctx) {
       MicrometerDial.render(ctx, gameState.levelConfig);
       PressureGauge.render(ctx);
       renderInteractables(ctx);
-      MarbleManager.render(ctx);
+      MarbleManager.render(ctx, gameState.levelConfig);
       renderHUD(ctx);
       renderCenteredPrompt(ctx, 'Paused', 'Press P or Escape to Resume, R to Restart, M for Menu');
       break;

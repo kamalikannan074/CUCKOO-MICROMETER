@@ -159,9 +159,9 @@ const GameEnvironment = {
   },
 
   /**
-   * Draw brass mechanical decorations: gears, pipes, weights, and dial gauges.
+   * Draw brass mechanical decorations: gears, pipes, and optional cuckoo weights.
    */
-  renderBrassDecorations(ctx, width, time) {
+  renderBrassDecorations(ctx, width, time, levelConfig) {
     // Wall-mounted brass conduit pipes
     ctx.save();
     ctx.strokeStyle = '#926c2d';
@@ -207,34 +207,36 @@ const GameEnvironment = {
       );
     }
 
-    // Hanging brass clock weights (left & right of center)
-    const drawWeight = (wx, topY, cableLen, swayPhase) => {
-      const sway = Math.sin(time * 1.4 + swayPhase) * 2;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(wx, topY);
-      ctx.lineTo(wx + sway, topY + cableLen);
-      ctx.stroke();
+    // Hanging brass cuckoo weights (disabled on Level 1 Training Attic)
+    const showWeights = !levelConfig || levelConfig.hasCuckooWeights !== false;
+    if (showWeights) {
+      const drawWeight = (wx, topY, cableLen, swayPhase) => {
+        const sway = Math.sin(time * 1.4 + swayPhase) * 2;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(wx, topY);
+        ctx.lineTo(wx + sway, topY + cableLen);
+        ctx.stroke();
 
-      // Pine-cone / cylinder brass weight
-      const bodyX = wx + sway - 7;
-      const bodyY = topY + cableLen;
-      const wGrad = ctx.createLinearGradient(bodyX, bodyY, bodyX + 14, bodyY);
-      wGrad.addColorStop(0, '#926018');
-      wGrad.addColorStop(0.5, '#fbbf24');
-      wGrad.addColorStop(1, '#784e12');
-      ctx.fillStyle = wGrad;
-      ctx.fillRect(bodyX, bodyY, 14, 28);
-      ctx.strokeStyle = '#fde68a';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bodyX, bodyY, 14, 28);
-      ctx.restore();
-    };
+        const bodyX = wx + sway - 7;
+        const bodyY = topY + cableLen;
+        const wGrad = ctx.createLinearGradient(bodyX, bodyY, bodyX + 14, bodyY);
+        wGrad.addColorStop(0, '#926018');
+        wGrad.addColorStop(0.5, '#fbbf24');
+        wGrad.addColorStop(1, '#784e12');
+        ctx.fillStyle = wGrad;
+        ctx.fillRect(bodyX, bodyY, 14, 28);
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bodyX, bodyY, 14, 28);
+        ctx.restore();
+      };
 
-    drawWeight(325, 62, 118, 0);
-    drawWeight(635, 62, 136, 1.8);
+      drawWeight(325, 62, 118, 0);
+      drawWeight(635, 62, 136, 1.8);
+    }
   },
 
   /**
@@ -305,7 +307,7 @@ const GameEnvironment = {
    */
   render(ctx, width, height, time, levelConfig) {
     this.renderAtticBackdrop(ctx, width, height, time, levelConfig);
-    this.renderBrassDecorations(ctx, width, time);
+    this.renderBrassDecorations(ctx, width, time, levelConfig);
     this.renderWoodenPlatforms(ctx);
   },
 };

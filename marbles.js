@@ -249,7 +249,27 @@ const MarbleManager = {
   /**
    * Render the destination receiver cup, marbles, and brief status feedback.
    */
-  render(ctx) {
+  render(ctx, levelConfig) {
+    // 0. Single training marble route guide on Level 1
+    if (levelConfig && levelConfig.id === 1 && BridgeManager.bridges[0]) {
+      const b = BridgeManager.bridges[0];
+      const targetY = BridgeManager.getTargetY(b);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(this.spawnPoint.x, 202);
+      ctx.lineTo(285, 202);
+      ctx.quadraticCurveTo(320, 202, b.x + 20, targetY - 12);
+      ctx.lineTo(b.x + b.width - 14, targetY - 12);
+      ctx.quadraticCurveTo(645, targetY - 12, 695, 370);
+      ctx.lineTo(this.destination.x + 12, 370);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     // 1. Destination receiver cup on lower-right shelf
     const d = this.destination;
     ctx.save();
