@@ -80,6 +80,7 @@ const LEVEL_CONFIGS = [
     micrometerNodes: 4,
     bridgeSections: 3,
     marbleRoutes: 2,
+    maxAdjustments: 25,
     theme: {
       background: '#1b141d',
       accent: '#fb7185',

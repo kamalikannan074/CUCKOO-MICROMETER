@@ -22,6 +22,8 @@ const MicrometerDial = {
   isDragging: false,
   lastDragAngle: 0,
   atLimit: null, // 'min' | 'max' | null
+  lastAttemptTime: 0,
+  onAdjustmentAttempt: null,
 
   // Bridge baseline geometry (matches GameEnvironment.platforms[3])
   bridgeBaseY: 306,
@@ -97,6 +99,16 @@ const MicrometerDial = {
     }
   },
 
+  recordAttempt() {
+    const now = performance.now();
+    if (now - this.lastAttemptTime >= 280) {
+      this.lastAttemptTime = now;
+      if (typeof this.onAdjustmentAttempt === 'function') {
+        this.onAdjustmentAttempt();
+      }
+    }
+  },
+
   /**
    * Update circular dial from pointer drag, mouse wheel, and keyboard input.
    * @param {number} dt
@@ -111,6 +123,7 @@ const MicrometerDial = {
       if (!this.isDragging && distToDial <= this.radius + 14) {
         this.isDragging = true;
         this.lastDragAngle = pointerAngle;
+        this.recordAttempt();
       } else if (this.isDragging) {
         const deltaAngle = this.wrapAngleDelta(pointerAngle - this.lastDragAngle);
         this.lastDragAngle = pointerAngle;
@@ -127,6 +140,7 @@ const MicrometerDial = {
         ? 0.05
         : 0.25;
       this.adjustByMm(-ptr.wheelDelta * step);
+      this.recordAttempt();
     }
 
     // 3. Keyboard clockwise / anticlockwise rotation
@@ -152,6 +166,7 @@ const MicrometerDial = {
       const fine = InputManager.isKeyHeld('ShiftLeft') || InputManager.isKeyHeld('ShiftRight');
       const speedMmPerSec = fine ? 1.2 : 5.5;
       this.adjustByMm(dir * speedMmPerSec * dt);
+      this.recordAttempt();
     }
   },
 

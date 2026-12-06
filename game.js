@@ -32,6 +32,7 @@ const gameState = {
   roundsCompleted: 0,
   elapsedTime: 0,
   levelTimeRemaining: 0,
+  adjustmentsRemaining: null,
   menuTime: 0,
   gameOverReason: 'Time Up',
 
@@ -222,8 +223,21 @@ function loadLevel(levelNumber) {
   gameState.levelConfig = config;
   gameState.roundsCompleted = 0;
   gameState.levelTimeRemaining = config.timeLimit;
+  gameState.adjustmentsRemaining = config.maxAdjustments || null;
   gameState.gameOverReason = 'Time Up';
   MicrometerDial.reset(10.0);
+  MicrometerDial.onAdjustmentAttempt = () => {
+    if (gameState.adjustmentsRemaining === null) return;
+    gameState.adjustmentsRemaining = Math.max(0, gameState.adjustmentsRemaining - 1);
+    if (gameState.adjustmentsRemaining <= 0) {
+      const aligned = BridgeManager.bridges.every((b) => b.aligned);
+      if (!aligned) {
+        gameState.gameOverReason = 'Out of Calibration Attempts!';
+        playUiTone(160, 0.3);
+        setScreen(GAME_STATES.GAME_OVER);
+      }
+    }
+  };
   BridgeManager.reset(config);
   PendulumManager.reset(config);
   CuckooWeightManager.reset(config);
@@ -310,6 +324,9 @@ function updatePlaying(dt) {
       gameState.streak += 1;
       gameState.roundsCompleted += 1;
       gameState.score += 150 + (gameState.streak - 1) * 25;
+      if (gameState.adjustmentsRemaining !== null) {
+        gameState.adjustmentsRemaining += 2;
+      }
       PressureGauge.addPressure(-24);
       playUiTone(880, 0.12);
 
@@ -777,11 +794,15 @@ function renderHUD(ctx) {
   ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillText(`${gameState.score} PTS`, scoreX, 24);
 
-  // 3. Calibration Display
+  // 3. Calibration Display (+ Attempts on Level 4)
   const calX = 468;
   ctx.fillStyle = '#94a3b8';
   ctx.font = '700 10px system-ui, -apple-system, sans-serif';
-  ctx.fillText('CALIBRATION', calX, 14);
+  const calHeader =
+    gameState.adjustmentsRemaining !== null
+      ? `CALIBRATION  |  TRIES ${gameState.adjustmentsRemaining}`
+      : 'CALIBRATION';
+  ctx.fillText(calHeader, calX, 14);
 
   ctx.fillStyle = isAligned ? '#6ee7b7' : '#fcd34d';
   ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -918,8 +939,14 @@ function render(ctx) {
       break;
     case GAME_STATES.VICTORY:
       renderBackground(ctx);
+      BridgeManager.render(ctx, gameState.levelConfig);
+      MarbleManager.render(ctx, gameState.levelConfig);
       renderHUD(ctx);
-      renderCenteredPrompt(ctx, 'Master Horologist!', 'Press Enter to Play Again');
+      renderCenteredPrompt(
+        ctx,
+        'Master Horologist Victory!',
+        `Final Score: ${gameState.score}  |  Enter: Play Again  |  M: Menu`
+      );
       break;
     default:
       renderBackground(ctx);

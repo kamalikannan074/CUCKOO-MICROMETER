@@ -7,6 +7,9 @@
  */
 const BridgeManager = {
   bridges: [],
+  animTime: 0,
+  gearWindowOpen: true,
+  gearWindowProgress: 0,
 
   /**
    * Initialize adjustable bridge objects for the active level.
@@ -172,18 +175,37 @@ const BridgeManager = {
 
     this.animTime = (this.animTime || 0) + dt;
 
+    // Level 4: Connect rotating gear state to temporary alignment windows
+    const hasGears = Boolean(levelConfig && levelConfig.hasRotatingGears);
+    let gearWave = 0;
+    if (hasGears) {
+      // ~5s cycle: ~65% open alignment window, ~35% gear-shift phase
+      const cycle = (this.animTime * 0.2) % 1;
+      this.gearWindowOpen = cycle < 0.65;
+      this.gearWindowProgress = this.gearWindowOpen
+        ? cycle / 0.65
+        : (cycle - 0.65) / 0.35;
+      gearWave = this.gearWindowOpen
+        ? 0
+        : Math.sin((cycle - 0.65) / 0.35 * Math.PI) * 24;
+    } else {
+      this.gearWindowOpen = true;
+      this.gearWindowProgress = 0;
+    }
+
     for (const b of this.bridges) {
       b.errorMm = Math.abs(MicrometerDial.valueMm - b.targetMm);
-      b.aligned = b.errorMm <= tolerance;
+      b.aligned = b.errorMm <= tolerance && this.gearWindowOpen;
 
-      // Moving bridge oscillation: settles smoothly when aligned, oscillates when misaligned
-      const oscScale = b.aligned ? 0.15 : 1.0;
+      // Moving bridge oscillation: settles smoothly when aligned, driven by gearWave when shifting
+      const oscScale = b.aligned ? 0.12 : 1.0;
       const oscOffset =
-        b.oscillateAmp && b.oscillateSpeed
+        (b.oscillateAmp && b.oscillateSpeed
           ? Math.sin(this.animTime * b.oscillateSpeed + (b.phase || 0)) *
             b.oscillateAmp *
             oscScale
-          : 0;
+          : 0) +
+        (b.mode === 'counter' ? -gearWave : gearWave);
 
       if (b.mode === 'counter') {
         const targetY = this.getTargetY(b);
@@ -324,9 +346,12 @@ const BridgeManager = {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
         ctx.fillStyle = b.aligned ? '#6ee7b7' : '#fcd34d';
-        const statusLabel = b.aligned
-          ? `TARGET ${b.targetMm.toFixed(2)} mm  [ALIGNED]`
-          : `TARGET ${b.targetMm.toFixed(2)} mm  (±${tolerance.toFixed(2)} mm)`;
+        const statusLabel =
+          levelConfig && levelConfig.hasRotatingGears && !this.gearWindowOpen
+            ? `GEAR SHIFTING — WINDOW CLOSED`
+            : b.aligned
+              ? `TARGET ${b.targetMm.toFixed(2)} mm  [ALIGNED]`
+              : `TARGET ${b.targetMm.toFixed(2)} mm  (±${tolerance.toFixed(2)} mm)`;
         ctx.fillText(statusLabel, spanCenterX, b.y - 58);
       }
 
