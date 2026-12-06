@@ -86,6 +86,10 @@ body {
   font-weight: 700;
 }
 
+.eyebrow-danger {
+  color: #f87171;
+}
+
 .game-title {
   font-size: clamp(1.75rem, 3.2vw, 2.35rem);
   font-weight: 800;

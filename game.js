@@ -34,6 +34,7 @@ const gameState = {
   elapsedTime: 0,
   levelTimeRemaining: 0,
   adjustmentsRemaining: null,
+  adjustmentsUsed: 0,
   menuTime: 0,
   restorationTimer: 0,
   gameOverReason: 'Time Up',
@@ -54,6 +55,10 @@ const gameState = {
     instructionsPanel: null,
     levelSelectPanel: null,
     levelGrid: null,
+    pauseOverlay: null,
+    gameOverOverlay: null,
+    gameOverTitle: null,
+    gameOverStats: null,
     soundToggleBtn: null,
     soundIcon: null,
     soundLabel: null,
@@ -190,7 +195,16 @@ function playUiTone(frequency = 660, duration = 0.06) {
 /* -------------------------------------------------------------------------- */
 
 function syncMenuOverlay() {
-  const { overlay, mainMenuPanel, instructionsPanel, levelSelectPanel } = gameState.ui;
+  const {
+    overlay,
+    mainMenuPanel,
+    instructionsPanel,
+    levelSelectPanel,
+    pauseOverlay,
+    gameOverOverlay,
+    gameOverTitle,
+    gameOverStats,
+  } = gameState.ui;
   if (!overlay) return;
 
   const isMenuScreen =
@@ -199,11 +213,25 @@ function syncMenuOverlay() {
     gameState.screen === GAME_STATES.LEVEL_SELECT;
 
   overlay.hidden = !isMenuScreen;
-  if (!isMenuScreen) return;
+  if (isMenuScreen) {
+    mainMenuPanel.hidden = gameState.screen !== GAME_STATES.MENU;
+    instructionsPanel.hidden = gameState.screen !== GAME_STATES.INSTRUCTIONS;
+    levelSelectPanel.hidden = gameState.screen !== GAME_STATES.LEVEL_SELECT;
+  }
 
-  mainMenuPanel.hidden = gameState.screen !== GAME_STATES.MENU;
-  instructionsPanel.hidden = gameState.screen !== GAME_STATES.INSTRUCTIONS;
-  levelSelectPanel.hidden = gameState.screen !== GAME_STATES.LEVEL_SELECT;
+  if (pauseOverlay) {
+    pauseOverlay.hidden = gameState.screen !== GAME_STATES.PAUSED;
+  }
+
+  if (gameOverOverlay) {
+    const isGameOver = gameState.screen === GAME_STATES.GAME_OVER;
+    gameOverOverlay.hidden = !isGameOver;
+    if (isGameOver && gameOverTitle && gameOverStats) {
+      const req = gameState.levelConfig ? gameState.levelConfig.requiredRounds : 0;
+      gameOverTitle.textContent = gameState.gameOverReason;
+      gameOverStats.textContent = `Level ${gameState.currentLevel}  |  Score: ${gameState.score}  |  Calibrated: ${gameState.roundsCompleted}/${req}`;
+    }
+  }
 }
 
 /**
@@ -226,10 +254,12 @@ function loadLevel(levelNumber) {
   gameState.roundsCompleted = 0;
   gameState.levelTimeRemaining = config.timeLimit;
   gameState.adjustmentsRemaining = config.maxAdjustments || null;
+  gameState.adjustmentsUsed = 0;
   gameState.restorationTimer = 0;
   gameState.gameOverReason = 'Time Up';
   MicrometerDial.reset(10.0);
   MicrometerDial.onAdjustmentAttempt = () => {
+    gameState.adjustmentsUsed += 1;
     if (gameState.adjustmentsRemaining === null) return;
     gameState.adjustmentsRemaining = Math.max(0, gameState.adjustmentsRemaining - 1);
     if (gameState.adjustmentsRemaining <= 0) {
@@ -829,14 +859,14 @@ function renderHUD(ctx) {
   ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillText(`${gameState.score} PTS`, scoreX, 24);
 
-  // 3. Calibration Display (+ Attempts on Level 4)
+  // 3. Calibration Display & Adjustment Attempt Counter
   const calX = 468;
   ctx.fillStyle = '#94a3b8';
   ctx.font = '700 10px system-ui, -apple-system, sans-serif';
   const calHeader =
     gameState.adjustmentsRemaining !== null
       ? `CALIBRATION  |  TRIES ${gameState.adjustmentsRemaining}`
-      : 'CALIBRATION';
+      : `CALIBRATION  |  ADJ ${gameState.adjustmentsUsed}`;
   ctx.fillText(calHeader, calX, 14);
 
   ctx.fillStyle = isAligned ? '#6ee7b7' : '#fcd34d';
@@ -949,7 +979,6 @@ function render(ctx) {
       renderInteractables(ctx);
       MarbleManager.render(ctx, gameState.levelConfig);
       renderHUD(ctx);
-      renderCenteredPrompt(ctx, 'Paused', 'Press P or Escape to Resume, R to Restart, M for Menu');
       break;
     case GAME_STATES.LEVEL_COMPLETE:
       renderBackground(ctx);
@@ -966,11 +995,6 @@ function render(ctx) {
       renderBackground(ctx);
       PressureGauge.render(ctx);
       renderHUD(ctx);
-      renderCenteredPrompt(
-        ctx,
-        gameState.gameOverReason,
-        `Level ${gameState.currentLevel}  |  Calibrated ${gameState.roundsCompleted}/${gameState.levelConfig ? gameState.levelConfig.requiredRounds : 0}  |  Enter/R: Retry`
-      );
       break;
     case GAME_STATES.RESTORATION: {
       renderBackground(ctx);
@@ -1166,6 +1190,24 @@ function bindMenuEvents() {
     });
   }
 
+  document.getElementById('resumeBtn').addEventListener('click', () => {
+    togglePause();
+  });
+  document.getElementById('pauseRestartBtn').addEventListener('click', () => {
+    restartCurrentLevel();
+  });
+  document.getElementById('pauseMenuBtn').addEventListener('click', () => {
+    playUiTone(520, 0.05);
+    resetGame();
+  });
+  document.getElementById('retryBtn').addEventListener('click', () => {
+    restartCurrentLevel();
+  });
+  document.getElementById('gameOverMenuBtn').addEventListener('click', () => {
+    playUiTone(520, 0.05);
+    resetGame();
+  });
+
   gameState.ui.soundToggleBtn.addEventListener('click', () => {
     gameState.audio.enabled = !gameState.audio.enabled;
     saveSoundSettings();
@@ -1258,6 +1300,10 @@ function init() {
   gameState.ui.instructionsPanel = document.getElementById('instructionsPanel');
   gameState.ui.levelSelectPanel = document.getElementById('levelSelectPanel');
   gameState.ui.levelGrid = document.getElementById('levelGrid');
+  gameState.ui.pauseOverlay = document.getElementById('pauseOverlay');
+  gameState.ui.gameOverOverlay = document.getElementById('gameOverOverlay');
+  gameState.ui.gameOverTitle = document.getElementById('gameOverTitle');
+  gameState.ui.gameOverStats = document.getElementById('gameOverStats');
   gameState.ui.soundToggleBtn = document.getElementById('soundToggleBtn');
   gameState.ui.soundIcon = document.getElementById('soundIcon');
   gameState.ui.soundLabel = document.getElementById('soundLabel');

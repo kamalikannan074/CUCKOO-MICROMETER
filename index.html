@@ -61,6 +61,32 @@
         </div>
       </section>
     </div>
+
+    <!-- In-Game Pause Menu Overlay -->
+    <div id="pauseOverlay" class="ui-overlay" hidden>
+      <section class="menu-panel">
+        <p class="eyebrow">CLOCKWORK SUSPENDED</p>
+        <h2 class="panel-title">Game Paused</h2>
+        <div class="menu-actions">
+          <button id="resumeBtn" class="btn btn-primary" type="button">Resume</button>
+          <button id="pauseRestartBtn" class="btn btn-secondary" type="button">Restart Level</button>
+          <button id="pauseMenuBtn" class="btn btn-secondary" type="button">Main Menu</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Game Over Screen Overlay -->
+    <div id="gameOverOverlay" class="ui-overlay" hidden>
+      <section class="menu-panel">
+        <p class="eyebrow eyebrow-danger">CALIBRATION FAILED</p>
+        <h2 id="gameOverTitle" class="panel-title">Time Up</h2>
+        <p id="gameOverStats" class="game-subtitle">Score: 0 | Calibrated: 0/5</p>
+        <div class="menu-actions">
+          <button id="retryBtn" class="btn btn-primary" type="button">Retry Level</button>
+          <button id="gameOverMenuBtn" class="btn btn-secondary" type="button">Main Menu</button>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script src="utils.js" defer></script>
