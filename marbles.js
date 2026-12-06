@@ -78,6 +78,7 @@ const MarbleManager = {
     for (const m of this.marbles) {
       if (m.state !== 'active') continue;
 
+      const prevX = m.x;
       const prevY = m.y;
 
       // Gravity
@@ -96,9 +97,10 @@ const MarbleManager = {
       // Rolling angular rotation
       m.rotation += (m.vx / m.radius) * dt;
 
-      // Platform collisions (top-surface landing for shelves, excluding bottom floor)
+      // 1. Static wooden shelf collisions (excluding floor [0] and adjustable bridge [3])
       m.grounded = false;
       for (let i = 1; i < GameEnvironment.platforms.length; i += 1) {
+        if (i === 3) continue; // Handled by narrow bridge collision below
         const plat = GameEnvironment.platforms[i];
         const withinX =
           m.x + m.radius * 0.45 >= plat.x &&
@@ -116,6 +118,59 @@ const MarbleManager = {
           } else {
             m.vy = 0;
             m.grounded = true;
+          }
+        }
+      }
+
+      // 2. Narrow adjustable bridge collisions & alignment outcome
+      for (const bridge of BridgeManager.bridges) {
+        const narrow = BridgeManager.getNarrowBounds(bridge);
+        const prevBottom = prevY + m.radius;
+        const currBottom = m.y + m.radius;
+
+        // Side-wall collision if bridge is raised in the marble's path
+        const hitLeftWall =
+          prevX + m.radius <= narrow.x + 6 &&
+          m.x + m.radius >= narrow.x &&
+          m.y + m.radius > narrow.y + 5 &&
+          m.y - m.radius < narrow.y + narrow.height;
+
+        if (hitLeftWall) {
+          m.x = narrow.x - m.radius;
+          m.vx = -Math.abs(m.vx) * 0.55;
+          m.grounded = false;
+          this.lastEventText = 'Bridge Too High — Blocked!';
+          this.lastEventTimer = 1.3;
+          if (typeof callbacks.onMisaligned === 'function') {
+            callbacks.onMisaligned(m, bridge);
+          }
+          continue;
+        }
+
+        // Strict narrow top-surface check (no wide edge forgiveness)
+        const withinNarrowX = m.x >= narrow.x && m.x <= narrow.x + narrow.width;
+        if (withinNarrowX && m.vy >= 0 && prevBottom <= narrow.y + 7 && currBottom >= narrow.y) {
+          m.y = narrow.y - m.radius;
+
+          if (bridge.aligned) {
+            // Correct calibration: stable roll across to the right shelf
+            if (m.vy > 150) {
+              m.vy = -m.vy * this.RESTITUTION;
+            } else {
+              m.vy = 0;
+              m.grounded = true;
+              m.vx = Math.max(m.vx, this.BASE_ROLL_SPEED * m.speedMultiplier * 1.06);
+            }
+          } else {
+            // Incorrect calibration: unstable bounce & slowed/deflected roll
+            m.vy = -105;
+            m.vx *= 0.45;
+            m.grounded = false;
+            this.lastEventText = 'Misaligned Bridge!';
+            this.lastEventTimer = 1.2;
+            if (typeof callbacks.onMisaligned === 'function') {
+              callbacks.onMisaligned(m, bridge);
+            }
           }
         }
       }

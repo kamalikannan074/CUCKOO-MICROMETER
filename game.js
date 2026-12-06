@@ -222,6 +222,7 @@ function loadLevel(levelNumber) {
   gameState.roundsCompleted = 0;
   gameState.levelTimeRemaining = config.timeLimit;
   MicrometerDial.reset(10.0);
+  BridgeManager.reset(config);
   PendulumManager.reset(config);
   MarbleManager.reset(config);
 }
@@ -297,6 +298,7 @@ function updatePlaying(dt) {
   gameState.levelTimeRemaining = Math.max(0, gameState.levelTimeRemaining - dt);
 
   MicrometerDial.update(dt);
+  BridgeManager.update(dt, gameState.levelConfig);
   PendulumManager.update(dt);
   MarbleManager.update(dt, gameState.levelConfig, {
     onGoal: () => {
@@ -314,11 +316,17 @@ function updatePlaying(dt) {
         } else {
           setScreen(GAME_STATES.LEVEL_COMPLETE);
         }
+      } else {
+        BridgeManager.nextRoundTarget(gameState.levelConfig);
       }
     },
     onFall: () => {
       gameState.streak = 0;
       playUiTone(220, 0.14);
+    },
+    onMisaligned: () => {
+      gameState.streak = 0;
+      playUiTone(290, 0.08);
     },
     onPendulumHit: () => {
       playUiTone(420, 0.05);
@@ -705,6 +713,7 @@ function render(ctx) {
     case GAME_STATES.PLAYING:
       renderBackground(ctx);
       PendulumManager.render(ctx);
+      BridgeManager.render(ctx, gameState.levelConfig);
       MicrometerDial.render(ctx, gameState.levelConfig);
       renderInteractables(ctx);
       MarbleManager.render(ctx);
@@ -713,6 +722,7 @@ function render(ctx) {
     case GAME_STATES.PAUSED:
       renderBackground(ctx);
       PendulumManager.render(ctx);
+      BridgeManager.render(ctx, gameState.levelConfig);
       MicrometerDial.render(ctx, gameState.levelConfig);
       renderInteractables(ctx);
       MarbleManager.render(ctx);
