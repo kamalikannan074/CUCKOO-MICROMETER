@@ -33,6 +33,7 @@ const gameState = {
   elapsedTime: 0,
   levelTimeRemaining: 0,
   menuTime: 0,
+  gameOverReason: 'Time Up',
 
   audio: {
     enabled: true,
@@ -221,10 +222,12 @@ function loadLevel(levelNumber) {
   gameState.levelConfig = config;
   gameState.roundsCompleted = 0;
   gameState.levelTimeRemaining = config.timeLimit;
+  gameState.gameOverReason = 'Time Up';
   MicrometerDial.reset(10.0);
   BridgeManager.reset(config);
   PendulumManager.reset(config);
   MarbleManager.reset(config);
+  PressureGauge.reset();
 }
 
 /**
@@ -305,6 +308,7 @@ function updatePlaying(dt) {
       gameState.streak += 1;
       gameState.roundsCompleted += 1;
       gameState.score += 150 + (gameState.streak - 1) * 25;
+      PressureGauge.addPressure(-24);
       playUiTone(880, 0.12);
 
       if (
@@ -322,14 +326,27 @@ function updatePlaying(dt) {
     },
     onFall: () => {
       gameState.streak = 0;
+      PressureGauge.addPressure(8);
       playUiTone(220, 0.14);
     },
     onMisaligned: () => {
       gameState.streak = 0;
+      PressureGauge.addPressure(6);
       playUiTone(290, 0.08);
     },
     onPendulumHit: () => {
       playUiTone(420, 0.05);
+    },
+  });
+
+  PressureGauge.update(dt, gameState.levelConfig, {
+    onWarningBeep: (zone) => {
+      playUiTone(zone === 'critical' ? 980 : 620, zone === 'critical' ? 0.08 : 0.05);
+    },
+    onRedline: () => {
+      gameState.gameOverReason = 'Pressure Redline Failure!';
+      playUiTone(140, 0.35);
+      setScreen(GAME_STATES.GAME_OVER);
     },
   });
 
@@ -339,6 +356,7 @@ function updatePlaying(dt) {
   }
 
   if (gameState.levelTimeRemaining <= 0) {
+    gameState.gameOverReason = 'Time Up';
     setScreen(GAME_STATES.GAME_OVER);
   }
 }
@@ -715,6 +733,7 @@ function render(ctx) {
       PendulumManager.render(ctx);
       BridgeManager.render(ctx, gameState.levelConfig);
       MicrometerDial.render(ctx, gameState.levelConfig);
+      PressureGauge.render(ctx);
       renderInteractables(ctx);
       MarbleManager.render(ctx);
       renderHUD(ctx);
@@ -724,6 +743,7 @@ function render(ctx) {
       PendulumManager.render(ctx);
       BridgeManager.render(ctx, gameState.levelConfig);
       MicrometerDial.render(ctx, gameState.levelConfig);
+      PressureGauge.render(ctx);
       renderInteractables(ctx);
       MarbleManager.render(ctx);
       renderHUD(ctx);
@@ -736,8 +756,9 @@ function render(ctx) {
       break;
     case GAME_STATES.GAME_OVER:
       renderBackground(ctx);
+      PressureGauge.render(ctx);
       renderHUD(ctx);
-      renderCenteredPrompt(ctx, 'Time Up', 'Press Enter or Space to Retry, M for Menu');
+      renderCenteredPrompt(ctx, gameState.gameOverReason, 'Press Enter, Space, or R to Retry, M for Menu');
       break;
     case GAME_STATES.VICTORY:
       renderBackground(ctx);

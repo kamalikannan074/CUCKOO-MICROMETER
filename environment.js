@@ -235,35 +235,6 @@ const GameEnvironment = {
 
     drawWeight(325, 62, 118, 0);
     drawWeight(635, 62, 136, 1.8);
-
-    // Wall-mounted brass micrometer pressure/calibration gauge
-    const gaugeX = 480;
-    const gaugeY = 104;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(gaugeX, gaugeY, 22, 0, Math.PI * 2);
-    ctx.fillStyle = '#1e2430';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#d97706';
-    ctx.stroke();
-
-    const needleAngle = -Math.PI * 0.75 + (Math.sin(time * 1.7) * 0.5 + 0.5) * Math.PI * 1.5;
-    ctx.beginPath();
-    ctx.moveTo(gaugeX, gaugeY);
-    ctx.lineTo(
-      gaugeX + Math.cos(needleAngle) * 15,
-      gaugeY + Math.sin(needleAngle) * 15
-    );
-    ctx.strokeStyle = '#fb7185';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(gaugeX, gaugeY, 3, 0, Math.PI * 2);
-    ctx.fillStyle = '#fbbf24';
-    ctx.fill();
-    ctx.restore();
   },
 
   /**
