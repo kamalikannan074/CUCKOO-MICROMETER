@@ -2,12 +2,15 @@
 
 const LOGICAL_WIDTH = 960;
 const LOGICAL_HEIGHT = 540;
+const SOUND_STORAGE_KEY = 'cuckoo_micrometer_sound';
 
 /**
  * High-level game screen / lifecycle states.
  */
 const GAME_STATES = Object.freeze({
   MENU: 'MENU',
+  INSTRUCTIONS: 'INSTRUCTIONS',
+  LEVEL_SELECT: 'LEVEL_SELECT',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
   LEVEL_COMPLETE: 'LEVEL_COMPLETE',
@@ -29,10 +32,29 @@ const gameState = {
   roundsCompleted: 0,
   elapsedTime: 0,
   levelTimeRemaining: 0,
+  menuTime: 0,
+
+  audio: {
+    enabled: true,
+    volume: 0.75,
+    ctx: null,
+  },
 
   canvas: null,
   ctx: null,
   dpr: 1,
+
+  ui: {
+    overlay: null,
+    mainMenuPanel: null,
+    instructionsPanel: null,
+    levelSelectPanel: null,
+    levelGrid: null,
+    soundToggleBtn: null,
+    soundIcon: null,
+    soundLabel: null,
+    volumeSlider: null,
+  },
 
   loop: {
     running: false,
@@ -66,12 +88,111 @@ function configureCanvas(canvas, ctx) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+/* -------------------------------------------------------------------------- */
+/*                               Sound Settings                               */
+/* -------------------------------------------------------------------------- */
+
+function loadSoundSettings() {
+  try {
+    const raw = window.localStorage.getItem(SOUND_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed.enabled === 'boolean') {
+      gameState.audio.enabled = parsed.enabled;
+    }
+    if (typeof parsed.volume === 'number') {
+      gameState.audio.volume = GameUtils.clamp(parsed.volume, 0, 1);
+    }
+  } catch (err) {
+    // Ignore storage errors in restricted contexts.
+    void err;
+  }
+}
+
+function saveSoundSettings() {
+  try {
+    window.localStorage.setItem(
+      SOUND_STORAGE_KEY,
+      JSON.stringify({
+        enabled: gameState.audio.enabled,
+        volume: gameState.audio.volume,
+      })
+    );
+  } catch (err) {
+    void err;
+  }
+}
+
+function syncSoundUI() {
+  const { soundToggleBtn, soundIcon, soundLabel, volumeSlider } = gameState.ui;
+  if (!soundToggleBtn || !soundIcon || !soundLabel || !volumeSlider) return;
+
+  const isOn = gameState.audio.enabled && gameState.audio.volume > 0;
+  soundToggleBtn.setAttribute('aria-pressed', String(gameState.audio.enabled));
+  soundIcon.textContent = isOn ? '🔊' : '🔇';
+  soundLabel.textContent = gameState.audio.enabled ? 'Sound: ON' : 'Sound: OFF';
+  volumeSlider.value = String(Math.round(gameState.audio.volume * 100));
+}
+
+function playUiTone(frequency = 660, duration = 0.06) {
+  if (!gameState.audio.enabled || gameState.audio.volume <= 0) return;
+
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+
+  if (!gameState.audio.ctx) {
+    gameState.audio.ctx = new AudioCtx();
+  }
+  const audioCtx = gameState.audio.ctx;
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(frequency, now);
+
+  const peakGain = 0.14 * gameState.audio.volume;
+  gain.gain.setValueAtTime(peakGain, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+/* -------------------------------------------------------------------------- */
+/*                             State Transitions                              */
+/* -------------------------------------------------------------------------- */
+
+function syncMenuOverlay() {
+  const { overlay, mainMenuPanel, instructionsPanel, levelSelectPanel } = gameState.ui;
+  if (!overlay) return;
+
+  const isMenuScreen =
+    gameState.screen === GAME_STATES.MENU ||
+    gameState.screen === GAME_STATES.INSTRUCTIONS ||
+    gameState.screen === GAME_STATES.LEVEL_SELECT;
+
+  overlay.hidden = !isMenuScreen;
+  if (!isMenuScreen) return;
+
+  mainMenuPanel.hidden = gameState.screen !== GAME_STATES.MENU;
+  instructionsPanel.hidden = gameState.screen !== GAME_STATES.INSTRUCTIONS;
+  levelSelectPanel.hidden = gameState.screen !== GAME_STATES.LEVEL_SELECT;
+}
+
 /**
  * Transition to a new game screen state.
  * @param {string} nextScreen
  */
 function setScreen(nextScreen) {
   gameState.screen = nextScreen;
+  syncMenuOverlay();
 }
 
 /**
@@ -87,14 +208,15 @@ function loadLevel(levelNumber) {
 }
 
 /**
- * Start a fresh game from Level 1.
+ * Start a fresh game from the selected level (defaults to Level 1).
+ * @param {number} [levelNumber=1]
  */
-function startGame() {
+function startGame(levelNumber = 1) {
   gameState.score = 0;
   gameState.lives = 3;
   gameState.streak = 0;
   gameState.elapsedTime = 0;
-  loadLevel(1);
+  loadLevel(levelNumber);
   setScreen(GAME_STATES.PLAYING);
 }
 
@@ -125,10 +247,6 @@ function resetGame() {
 /*                                Update Phase                                */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Update FPS diagnostics.
- * @param {number} dt
- */
 function updateLoopMetrics(dt) {
   const loop = gameState.loop;
   loop.dt = dt;
@@ -142,10 +260,6 @@ function updateLoopMetrics(dt) {
   }
 }
 
-/**
- * Update active gameplay state.
- * @param {number} dt
- */
 function updatePlaying(dt) {
   gameState.elapsedTime += dt;
   gameState.levelTimeRemaining = Math.max(0, gameState.levelTimeRemaining - dt);
@@ -163,10 +277,14 @@ function update(dt) {
   updateLoopMetrics(dt);
 
   switch (gameState.screen) {
+    case GAME_STATES.MENU:
+    case GAME_STATES.INSTRUCTIONS:
+    case GAME_STATES.LEVEL_SELECT:
+      gameState.menuTime += dt;
+      break;
     case GAME_STATES.PLAYING:
       updatePlaying(dt);
       break;
-    case GAME_STATES.MENU:
     case GAME_STATES.PAUSED:
     case GAME_STATES.LEVEL_COMPLETE:
     case GAME_STATES.GAME_OVER:
@@ -181,19 +299,222 @@ function update(dt) {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Draw the background using the active level theme.
+ * Draw a stylized horological gear.
+ */
+function drawGear(ctx, cx, cy, outerRadius, teeth, angle, fillStyle, strokeStyle) {
+  const innerRadius = outerRadius * 0.82;
+  const holeRadius = outerRadius * 0.28;
+  const step = (Math.PI * 2) / teeth;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+
+  ctx.beginPath();
+  for (let i = 0; i < teeth; i += 1) {
+    const a0 = i * step;
+    const a1 = a0 + step * 0.22;
+    const a2 = a0 + step * 0.5;
+    const a3 = a0 + step * 0.72;
+
+    if (i === 0) {
+      ctx.moveTo(Math.cos(a0) * innerRadius, Math.sin(a0) * innerRadius);
+    } else {
+      ctx.lineTo(Math.cos(a0) * innerRadius, Math.sin(a0) * innerRadius);
+    }
+    ctx.lineTo(Math.cos(a1) * outerRadius, Math.sin(a1) * outerRadius);
+    ctx.lineTo(Math.cos(a2) * outerRadius, Math.sin(a2) * outerRadius);
+    ctx.lineTo(Math.cos(a3) * innerRadius, Math.sin(a3) * innerRadius);
+  }
+  ctx.closePath();
+
+  ctx.fillStyle = fillStyle;
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = 2;
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner cutout & spokes
+  ctx.beginPath();
+  ctx.arc(0, 0, holeRadius, 0, Math.PI * 2);
+  ctx.fillStyle = '#141822';
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Render the animated clockwork background for the main menu screens.
  * @param {CanvasRenderingContext2D} ctx
  */
+function renderAnimatedClockBackground(ctx) {
+  const t = gameState.menuTime;
+
+  // Deep radial workshop backdrop
+  const grad = ctx.createRadialGradient(
+    LOGICAL_WIDTH * 0.5,
+    LOGICAL_HEIGHT * 0.45,
+    40,
+    LOGICAL_WIDTH * 0.5,
+    LOGICAL_HEIGHT * 0.5,
+    560
+  );
+  grad.addColorStop(0, '#222838');
+  grad.addColorStop(1, '#10131a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  // Interlocking background gears
+  drawGear(
+    ctx,
+    185,
+    150,
+    118,
+    16,
+    t * 0.28,
+    'rgba(245, 158, 11, 0.08)',
+    'rgba(245, 158, 11, 0.22)'
+  );
+  drawGear(
+    ctx,
+    318,
+    255,
+    74,
+    12,
+    -t * 0.37 + 0.2,
+    'rgba(56, 189, 248, 0.07)',
+    'rgba(56, 189, 248, 0.2)'
+  );
+  drawGear(
+    ctx,
+    775,
+    390,
+    130,
+    18,
+    -t * 0.22,
+    'rgba(245, 158, 11, 0.08)',
+    'rgba(245, 158, 11, 0.22)'
+  );
+  drawGear(
+    ctx,
+    650,
+    135,
+    68,
+    10,
+    t * 0.45,
+    'rgba(148, 163, 184, 0.07)',
+    'rgba(148, 163, 184, 0.2)'
+  );
+
+  // Swinging pendulum behind main clock face
+  const pivotX = LOGICAL_WIDTH * 0.5;
+  const pivotY = 250;
+  const swingAngle = Math.sin(t * 2.1) * 0.22;
+  const rodLength = 230;
+
+  ctx.save();
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate(swingAngle);
+
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, rodLength);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, rodLength, 24, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.24)';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+  ctx.stroke();
+  ctx.restore();
+
+  // Central animated clock dial
+  const dialX = LOGICAL_WIDTH * 0.5;
+  const dialY = LOGICAL_HEIGHT * 0.48;
+  const dialRadius = 210;
+
+  ctx.save();
+  ctx.translate(dialX, dialY);
+
+  // Outer brass ring
+  ctx.beginPath();
+  ctx.arc(0, 0, dialRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.3)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Inner micrometer vernier ring
+  ctx.beginPath();
+  ctx.arc(0, 0, dialRadius - 18, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // 60 minute / micrometer ticks + 12 major hour ticks
+  for (let i = 0; i < 60; i += 1) {
+    const angle = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const isMajor = i % 5 === 0;
+    const rStart = isMajor ? dialRadius - 32 : dialRadius - 24;
+    const rEnd = dialRadius - 12;
+
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * rStart, Math.sin(angle) * rStart);
+    ctx.lineTo(Math.cos(angle) * rEnd, Math.sin(angle) * rEnd);
+    ctx.strokeStyle = isMajor
+      ? 'rgba(251, 191, 36, 0.42)'
+      : 'rgba(148, 163, 184, 0.18)';
+    ctx.lineWidth = isMajor ? 2.5 : 1;
+    ctx.stroke();
+  }
+
+  // Hour hand
+  const hourAngle = t * 0.08 - Math.PI / 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(Math.cos(hourAngle) * 105, Math.sin(hourAngle) * 105);
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // Minute hand
+  const minuteAngle = t * 0.45 - Math.PI / 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(Math.cos(minuteAngle) * 150, Math.sin(minuteAngle) * 150);
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Second hand (smooth sweep)
+  const secondAngle = t * 1.8 - Math.PI / 2;
+  ctx.beginPath();
+  ctx.moveTo(-Math.cos(secondAngle) * 28, -Math.sin(secondAngle) * 28);
+  ctx.lineTo(Math.cos(secondAngle) * 172, Math.sin(secondAngle) * 172);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Center pin
+  ctx.beginPath();
+  ctx.arc(0, 0, 7, 0, Math.PI * 2);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function renderBackground(ctx) {
   const theme = gameState.levelConfig ? gameState.levelConfig.theme : null;
   ctx.fillStyle = theme ? theme.background : '#181c24';
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 }
 
-/**
- * Draw top HUD bar during gameplay.
- * @param {CanvasRenderingContext2D} ctx
- */
 function renderHUD(ctx) {
   const config = gameState.levelConfig;
   const accent = config ? config.theme.accent : '#38bdf8';
@@ -234,12 +555,6 @@ function renderHUD(ctx) {
   ctx.restore();
 }
 
-/**
- * Draw centered title/subtitle prompt for non-active screens.
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} title
- * @param {string} subtitle
- */
 function renderCenteredPrompt(ctx, title, subtitle) {
   ctx.save();
   ctx.textAlign = 'center';
@@ -260,41 +575,43 @@ function renderCenteredPrompt(ctx, title, subtitle) {
  * @param {CanvasRenderingContext2D} ctx
  */
 function render(ctx) {
-  renderBackground(ctx);
-
   switch (gameState.screen) {
     case GAME_STATES.MENU:
-      renderCenteredPrompt(
-        ctx,
-        'Cuckoo Micrometer',
-        'Press Enter or Space to Start'
-      );
+    case GAME_STATES.INSTRUCTIONS:
+    case GAME_STATES.LEVEL_SELECT:
+      renderAnimatedClockBackground(ctx);
       break;
     case GAME_STATES.PLAYING:
+      renderBackground(ctx);
       renderHUD(ctx);
       renderCenteredPrompt(
         ctx,
         gameState.levelConfig.name,
-        `Tolerance: ±${gameState.levelConfig.tolerance} mm  |  Press P to Pause`
+        `Tolerance: ±${gameState.levelConfig.tolerance} mm  |  Press P to Pause, M for Menu`
       );
       break;
     case GAME_STATES.PAUSED:
+      renderBackground(ctx);
       renderHUD(ctx);
-      renderCenteredPrompt(ctx, 'Paused', 'Press P or Escape to Resume');
+      renderCenteredPrompt(ctx, 'Paused', 'Press P or Escape to Resume, M for Menu');
       break;
     case GAME_STATES.LEVEL_COMPLETE:
+      renderBackground(ctx);
       renderHUD(ctx);
       renderCenteredPrompt(ctx, 'Level Complete', 'Press Enter to Continue');
       break;
     case GAME_STATES.GAME_OVER:
+      renderBackground(ctx);
       renderHUD(ctx);
-      renderCenteredPrompt(ctx, 'Time Up', 'Press Enter or Space to Retry');
+      renderCenteredPrompt(ctx, 'Time Up', 'Press Enter or Space to Retry, M for Menu');
       break;
     case GAME_STATES.VICTORY:
+      renderBackground(ctx);
       renderHUD(ctx);
       renderCenteredPrompt(ctx, 'Master Horologist!', 'Press Enter to Play Again');
       break;
     default:
+      renderBackground(ctx);
       break;
   }
 }
@@ -303,10 +620,6 @@ function render(ctx) {
 /*                                 Game Loop                                  */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Main animation loop driven by requestAnimationFrame.
- * @param {number} timestamp
- */
 function gameLoop(timestamp) {
   if (!gameState.loop.running) return;
 
@@ -324,9 +637,6 @@ function gameLoop(timestamp) {
   gameState.loop.rafId = window.requestAnimationFrame(gameLoop);
 }
 
-/**
- * Start the requestAnimationFrame loop.
- */
 function startLoop() {
   if (gameState.loop.running) return;
   gameState.loop.running = true;
@@ -334,9 +644,6 @@ function startLoop() {
   gameState.loop.rafId = window.requestAnimationFrame(gameLoop);
 }
 
-/**
- * Stop the requestAnimationFrame loop.
- */
 function stopLoop() {
   gameState.loop.running = false;
   if (gameState.loop.rafId !== null) {
@@ -346,19 +653,109 @@ function stopLoop() {
 }
 
 /* -------------------------------------------------------------------------- */
-/*                               Input & Init                                 */
+/*                               UI & Input                                   */
 /* -------------------------------------------------------------------------- */
+
+function populateLevelGrid() {
+  const { levelGrid } = gameState.ui;
+  if (!levelGrid) return;
+
+  levelGrid.innerHTML = '';
+  LEVEL_CONFIGS.forEach((level) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'level-card';
+
+    const header = document.createElement('div');
+    header.className = 'level-card-header';
+
+    const title = document.createElement('span');
+    title.textContent = `Level ${level.id}: ${level.name}`;
+
+    const badge = document.createElement('span');
+    badge.className = 'level-badge';
+    badge.textContent = `±${level.tolerance} mm`;
+
+    header.appendChild(title);
+    header.appendChild(badge);
+
+    const desc = document.createElement('p');
+    desc.className = 'level-card-desc';
+    desc.textContent = level.description;
+
+    card.appendChild(header);
+    card.appendChild(desc);
+
+    card.addEventListener('click', () => {
+      playUiTone(780, 0.07);
+      startGame(level.id);
+    });
+
+    levelGrid.appendChild(card);
+  });
+}
+
+function bindMenuEvents() {
+  const playBtn = document.getElementById('playBtn');
+  const levelSelectBtn = document.getElementById('levelSelectBtn');
+  const instructionsBtn = document.getElementById('instructionsBtn');
+  const instructionsBackBtn = document.getElementById('instructionsBackBtn');
+  const levelSelectBackBtn = document.getElementById('levelSelectBackBtn');
+
+  playBtn.addEventListener('click', () => {
+    playUiTone(780, 0.08);
+    startGame(1);
+  });
+
+  levelSelectBtn.addEventListener('click', () => {
+    playUiTone(620, 0.05);
+    setScreen(GAME_STATES.LEVEL_SELECT);
+  });
+
+  instructionsBtn.addEventListener('click', () => {
+    playUiTone(620, 0.05);
+    setScreen(GAME_STATES.INSTRUCTIONS);
+  });
+
+  instructionsBackBtn.addEventListener('click', () => {
+    playUiTone(520, 0.05);
+    setScreen(GAME_STATES.MENU);
+  });
+
+  levelSelectBackBtn.addEventListener('click', () => {
+    playUiTone(520, 0.05);
+    setScreen(GAME_STATES.MENU);
+  });
+
+  gameState.ui.soundToggleBtn.addEventListener('click', () => {
+    gameState.audio.enabled = !gameState.audio.enabled;
+    saveSoundSettings();
+    syncSoundUI();
+    if (gameState.audio.enabled) {
+      playUiTone(700, 0.06);
+    }
+  });
+
+  gameState.ui.volumeSlider.addEventListener('input', (event) => {
+    const value = Number(event.target.value);
+    gameState.audio.volume = GameUtils.clamp(value / 100, 0, 1);
+    if (gameState.audio.volume > 0 && !gameState.audio.enabled) {
+      gameState.audio.enabled = true;
+    }
+    saveSoundSettings();
+    syncSoundUI();
+  });
+}
 
 function handleKeyDown(event) {
   gameState.input.keys[event.code] = true;
 
   if (event.code === 'Enter' || event.code === 'Space') {
     if (
-      gameState.screen === GAME_STATES.MENU ||
       gameState.screen === GAME_STATES.GAME_OVER ||
       gameState.screen === GAME_STATES.VICTORY
     ) {
-      startGame();
+      startGame(1);
     } else if (gameState.screen === GAME_STATES.LEVEL_COMPLETE) {
       const nextLevel = gameState.currentLevel + 1;
       if (nextLevel <= LEVEL_CONFIGS.length) {
@@ -369,7 +766,23 @@ function handleKeyDown(event) {
       }
     }
   } else if (event.code === 'KeyP' || event.code === 'Escape') {
-    togglePause();
+    if (
+      gameState.screen === GAME_STATES.INSTRUCTIONS ||
+      gameState.screen === GAME_STATES.LEVEL_SELECT
+    ) {
+      setScreen(GAME_STATES.MENU);
+    } else {
+      togglePause();
+    }
+  } else if (event.code === 'KeyM') {
+    if (
+      gameState.screen === GAME_STATES.PLAYING ||
+      gameState.screen === GAME_STATES.PAUSED ||
+      gameState.screen === GAME_STATES.GAME_OVER ||
+      gameState.screen === GAME_STATES.VICTORY
+    ) {
+      resetGame();
+    }
   }
 }
 
@@ -396,10 +809,25 @@ function init() {
   gameState.canvas = canvas;
   gameState.ctx = ctx;
 
+  gameState.ui.overlay = document.getElementById('menuOverlay');
+  gameState.ui.mainMenuPanel = document.getElementById('mainMenuPanel');
+  gameState.ui.instructionsPanel = document.getElementById('instructionsPanel');
+  gameState.ui.levelSelectPanel = document.getElementById('levelSelectPanel');
+  gameState.ui.levelGrid = document.getElementById('levelGrid');
+  gameState.ui.soundToggleBtn = document.getElementById('soundToggleBtn');
+  gameState.ui.soundIcon = document.getElementById('soundIcon');
+  gameState.ui.soundLabel = document.getElementById('soundLabel');
+  gameState.ui.volumeSlider = document.getElementById('volumeSlider');
+
   configureCanvas(canvas, ctx);
   window.addEventListener('resize', () => configureCanvas(canvas, ctx));
   window.addEventListener('keydown', handleKeyDown);
   window.addEventListener('keyup', handleKeyUp);
+
+  loadSoundSettings();
+  syncSoundUI();
+  populateLevelGrid();
+  bindMenuEvents();
 
   loadLevel(1);
   setScreen(GAME_STATES.MENU);

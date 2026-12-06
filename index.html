@@ -11,7 +11,57 @@
     <canvas id="gameCanvas" width="960" height="540" aria-label="Cuckoo Micrometer">
       Your browser does not support the HTML5 Canvas element.
     </canvas>
+
+    <div id="menuOverlay" class="ui-overlay" aria-live="polite">
+      <!-- Main Menu -->
+      <section id="mainMenuPanel" class="menu-panel">
+        <p class="eyebrow">PRECISION HOROLOGY ARCADE</p>
+        <h1 class="game-title">Cuckoo Micrometer</h1>
+        <p class="game-subtitle">Calibrate the escapement before the chime strikes.</p>
+
+        <div class="menu-actions">
+          <button id="playBtn" class="btn btn-primary" type="button">Play</button>
+          <button id="levelSelectBtn" class="btn btn-secondary" type="button">Level Selection</button>
+          <button id="instructionsBtn" class="btn btn-secondary" type="button">Instructions</button>
+        </div>
+
+        <div class="sound-bar" aria-label="Sound Settings">
+          <button id="soundToggleBtn" class="btn btn-ghost" type="button" aria-pressed="true">
+            <span id="soundIcon" aria-hidden="true">🔊</span>
+            <span id="soundLabel">Sound: ON</span>
+          </button>
+          <label class="volume-control" for="volumeSlider">
+            <span>Volume</span>
+            <input id="volumeSlider" type="range" min="0" max="100" value="75" />
+          </label>
+        </div>
+      </section>
+
+      <!-- Instructions Panel -->
+      <section id="instructionsPanel" class="menu-panel sub-panel" hidden>
+        <h2 class="panel-title">Instructions</h2>
+        <ul class="instructions-list">
+          <li><strong>Measure Precisely:</strong> Align the micrometer anvil with the target clockwork component within the level's millimeter tolerance.</li>
+          <li><strong>Watch the Cuckoo:</strong> When the cuckoo chimes, your calibration window narrows—stay steady and lock in your reading.</li>
+          <li><strong>Beat the Clock:</strong> Complete the required rounds before the level timer runs out to unlock harder workshops.</li>
+          <li><strong>Controls:</strong> Use mouse/touch or keyboard arrows to adjust, <kbd>Enter</kbd>/<kbd>Space</kbd> to confirm, and <kbd>P</kbd> to pause.</li>
+        </ul>
+        <div class="panel-footer">
+          <button id="instructionsBackBtn" class="btn btn-secondary" type="button">Back to Menu</button>
+        </div>
+      </section>
+
+      <!-- Level Selection Panel -->
+      <section id="levelSelectPanel" class="menu-panel sub-panel" hidden>
+        <h2 class="panel-title">Level Selection</h2>
+        <div id="levelGrid" class="level-grid"></div>
+        <div class="panel-footer">
+          <button id="levelSelectBackBtn" class="btn btn-secondary" type="button">Back to Menu</button>
+        </div>
+      </section>
+    </div>
   </main>
+
   <script src="utils.js" defer></script>
   <script src="levels.js" defer></script>
   <script src="game.js" defer></script>
