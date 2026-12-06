@@ -346,6 +346,9 @@ function updatePlaying(dt) {
         gameState.roundsCompleted >= gameState.levelConfig.requiredRounds &&
         bothRoutesDone
       ) {
+        LevelProgressManager.markCompleted(gameState.currentLevel, gameState.score);
+        populateLevelGrid();
+
         if (gameState.currentLevel >= LEVEL_CONFIGS.length) {
           // Trigger Master Clock Restoration Sequence before final Victory
           gameState.restorationTimer = 3.2;
@@ -1061,15 +1064,20 @@ function populateLevelGrid() {
 
   levelGrid.innerHTML = '';
   LEVEL_CONFIGS.forEach((level) => {
+    const unlocked = LevelProgressManager.isUnlocked(level.id);
+    const completed = LevelProgressManager.isCompleted(level.id);
+    const bestScore = LevelProgressManager.getBestScore(level.id);
+
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'level-card';
+    card.disabled = !unlocked;
 
     const header = document.createElement('div');
     header.className = 'level-card-header';
 
     const title = document.createElement('span');
-    title.textContent = `Level ${level.id}: ${level.name}`;
+    title.textContent = `L${level.id}: ${level.name}`;
 
     const badge = document.createElement('span');
     badge.className = 'level-badge';
@@ -1082,13 +1090,36 @@ function populateLevelGrid() {
     desc.className = 'level-card-desc';
     desc.textContent = level.description;
 
+    const meta = document.createElement('div');
+    meta.className = 'level-card-meta';
+
+    const statusSpan = document.createElement('span');
+    if (!unlocked) {
+      statusSpan.className = 'level-status-locked';
+      statusSpan.textContent = '🔒 Locked';
+    } else if (completed) {
+      statusSpan.className = 'level-status-done';
+      statusSpan.textContent = '✓ Completed (Replay)';
+    } else {
+      statusSpan.textContent = 'Unlocked';
+    }
+
+    const scoreSpan = document.createElement('span');
+    scoreSpan.textContent = bestScore > 0 ? `Best: ${bestScore}` : '';
+
+    meta.appendChild(statusSpan);
+    meta.appendChild(scoreSpan);
+
     card.appendChild(header);
     card.appendChild(desc);
+    card.appendChild(meta);
 
-    card.addEventListener('click', () => {
-      playUiTone(780, 0.07);
-      startGame(level.id);
-    });
+    if (unlocked) {
+      card.addEventListener('click', () => {
+        playUiTone(780, 0.07);
+        startGame(level.id);
+      });
+    }
 
     levelGrid.appendChild(card);
   });
@@ -1100,6 +1131,7 @@ function bindMenuEvents() {
   const instructionsBtn = document.getElementById('instructionsBtn');
   const instructionsBackBtn = document.getElementById('instructionsBackBtn');
   const levelSelectBackBtn = document.getElementById('levelSelectBackBtn');
+  const resetProgressBtn = document.getElementById('resetProgressBtn');
 
   playBtn.addEventListener('click', () => {
     playUiTone(780, 0.08);
@@ -1125,6 +1157,14 @@ function bindMenuEvents() {
     playUiTone(520, 0.05);
     setScreen(GAME_STATES.MENU);
   });
+
+  if (resetProgressBtn) {
+    resetProgressBtn.addEventListener('click', () => {
+      LevelProgressManager.resetProgress();
+      populateLevelGrid();
+      playUiTone(420, 0.06);
+    });
+  }
 
   gameState.ui.soundToggleBtn.addEventListener('click', () => {
     gameState.audio.enabled = !gameState.audio.enabled;
@@ -1176,6 +1216,7 @@ function handleActionKey(code) {
     if (
       gameState.screen === GAME_STATES.PLAYING ||
       gameState.screen === GAME_STATES.PAUSED ||
+      gameState.screen === GAME_STATES.LEVEL_COMPLETE ||
       gameState.screen === GAME_STATES.GAME_OVER ||
       gameState.screen === GAME_STATES.VICTORY
     ) {
@@ -1228,6 +1269,7 @@ function init() {
 
   loadSoundSettings();
   syncSoundUI();
+  LevelProgressManager.load();
   populateLevelGrid();
   bindMenuEvents();
 

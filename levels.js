@@ -144,3 +144,78 @@ function getLevelConfig(levelNumber) {
   const index = GameUtils.clamp(levelNumber - 1, 0, LEVEL_CONFIGS.length - 1);
   return LEVEL_CONFIGS[index];
 }
+
+const PROGRESS_STORAGE_KEY = 'cuckoo_micrometer_progress';
+
+/**
+ * Manages level unlocking, completion tracking, best scores, and localStorage persistence.
+ */
+const LevelProgressManager = {
+  unlockedLevel: 1,
+  completedLevels: Object.create(null),
+
+  load() {
+    try {
+      const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed.unlockedLevel === 'number') {
+        this.unlockedLevel = GameUtils.clamp(
+          Math.floor(parsed.unlockedLevel),
+          1,
+          LEVEL_CONFIGS.length
+        );
+      }
+      if (parsed.completedLevels && typeof parsed.completedLevels === 'object') {
+        this.completedLevels = parsed.completedLevels;
+      }
+    } catch (err) {
+      void err;
+    }
+  },
+
+  save() {
+    try {
+      window.localStorage.setItem(
+        PROGRESS_STORAGE_KEY,
+        JSON.stringify({
+          unlockedLevel: this.unlockedLevel,
+          completedLevels: this.completedLevels,
+        })
+      );
+    } catch (err) {
+      void err;
+    }
+  },
+
+  isUnlocked(levelId) {
+    return levelId <= this.unlockedLevel;
+  },
+
+  isCompleted(levelId) {
+    return Boolean(this.completedLevels[levelId] && this.completedLevels[levelId].completed);
+  },
+
+  getBestScore(levelId) {
+    return this.completedLevels[levelId] ? this.completedLevels[levelId].bestScore || 0 : 0;
+  },
+
+  markCompleted(levelId, score) {
+    const prevBest = this.getBestScore(levelId);
+    this.completedLevels[levelId] = {
+      completed: true,
+      bestScore: Math.max(prevBest, score),
+    };
+
+    if (levelId >= this.unlockedLevel && levelId < LEVEL_CONFIGS.length) {
+      this.unlockedLevel = levelId + 1;
+    }
+    this.save();
+  },
+
+  resetProgress() {
+    this.unlockedLevel = 1;
+    this.completedLevels = Object.create(null);
+    this.save();
+  },
+};
