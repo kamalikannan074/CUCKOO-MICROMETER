@@ -449,7 +449,9 @@ const MarbleManager = {
     for (let gIdx = 0; gIdx < goalCups.length; gIdx += 1) {
       const d = goalCups[gIdx];
       const routeKey = gIdx === 0 ? 'A' : 'B';
-      const routeDone = this.routeCompletions[routeKey] >= 1;
+      const minReq = levelConfig && levelConfig.id >= 5 ? 4 : 1;
+      const count = this.routeCompletions[routeKey];
+      const routeDone = count >= minReq;
 
       ctx.save();
       ctx.fillStyle = routeDone ? 'rgba(16, 185, 129, 0.34)' : 'rgba(16, 185, 129, 0.2)';
@@ -467,8 +469,10 @@ const MarbleManager = {
       const label =
         routes >= 2
           ? routeDone
-            ? `GOAL ${routeKey} ✓`
-            : `GOAL ${routeKey}`
+            ? `${routeKey} ${count} ✓`
+            : minReq > 1
+              ? `${routeKey} ${count}/${minReq}`
+              : `GOAL ${routeKey}`
           : 'GOAL';
       ctx.fillText(label, d.x + d.width / 2, d.y + d.height / 2);
       ctx.restore();

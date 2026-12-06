@@ -100,7 +100,7 @@ const LEVEL_CONFIGS = [
     hasCuckooWeights: true,
     hasRotatingGears: true,
     interconnectedBridges: true,
-    micrometerNodes: 4,
+    micrometerNodes: 5,
     bridgeSections: 3,
     marbleRoutes: 2,
     maxAdjustments: 28,

@@ -24,6 +24,7 @@ const PressureGauge = {
 
   zone: 'safe', // 'safe' | 'warning' | 'critical' | 'redline'
   warningBeepTimer: 0,
+  surgeTimer: 0,
   pulseTime: 0,
   redlineTriggered: false,
 
@@ -35,6 +36,7 @@ const PressureGauge = {
     this.displayPressure = 20;
     this.zone = 'safe';
     this.warningBeepTimer = 0;
+    this.surgeTimer = 0;
     this.pulseTime = 0;
     this.redlineTriggered = false;
   },
@@ -73,12 +75,27 @@ const PressureGauge = {
     this.pulseTime += dt;
     const speedMult = levelConfig ? levelConfig.speedMultiplier : 1.0;
 
-    // 1. Pressure increase (gentler on Level 1 Training Attic for beginners)
+    // 1. Pressure increase (gentler on Level 1 Training Attic; surge waves on Level 5)
     const isTraining = levelConfig && levelConfig.id === 1;
+    const isChaosTower = levelConfig && levelConfig.id >= 5;
     let netRate = (isTraining ? 1.4 : this.baseRiseRate) * speedMult;
     const mainBridge = BridgeManager.bridges[0];
     if (mainBridge && !mainBridge.aligned) {
-      netRate += isTraining ? 1.6 : this.misalignedRiseRate;
+      netRate += isTraining ? 1.6 : this.misalignedRiseRate * (isChaosTower ? 1.35 : 1.0);
+    }
+
+    // Periodic steam pressure surges on Level 5 (Cuckoo Chaos Tower)
+    if (isChaosTower) {
+      this.surgeTimer += dt;
+      const surgeInterval = levelConfig.cuckooInterval || 2.2;
+      if (this.surgeTimer >= surgeInterval) {
+        this.surgeTimer -= surgeInterval;
+        this.pressure = GameUtils.clamp(
+          this.pressure + 3.5,
+          this.minPressure,
+          this.maxPressure
+        );
+      }
     }
 
     // 2. Manual pressure decrease (hold KeyV or click/hold on the central gauge)
