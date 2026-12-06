@@ -36,6 +36,17 @@ const GameEnvironment = {
   ],
 
   /**
+   * Extra interlocking maze gears for Level 4 Gearbox Bridge Maze.
+   */
+  mazeGears: [
+    { x: 295, y: 340, radius: 44, teeth: 12, speed: 0.72 },
+    { x: 665, y: 340, radius: 44, teeth: 12, speed: -0.72 },
+    { x: 480, y: 356, radius: 36, teeth: 10, speed: 0.95 },
+    { x: 170, y: 442, radius: 38, teeth: 12, speed: -0.6 },
+    { x: 790, y: 442, radius: 38, teeth: 12, speed: 0.6 },
+  ],
+
+  /**
    * Subtle floating dust motes in the attic light.
    */
   dustMotes: Array.from({ length: 24 }, (_, idx) => ({
@@ -52,10 +63,15 @@ const GameEnvironment = {
   renderAtticBackdrop(ctx, width, height, time, levelConfig) {
     const accent = levelConfig ? levelConfig.theme.accent : '#f59e0b';
 
-    // Warm dark attic gradient (or cool indigo Twin Pendulum Laboratory on Level 3+)
-    const isLab = levelConfig && levelConfig.id >= 3;
+    // Warm dark attic gradient (Lab on Level 3, Gearbox Bridge Maze on Level 4+)
+    const isLab = levelConfig && levelConfig.id === 3;
+    const isMaze = levelConfig && levelConfig.id >= 4;
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    if (isLab) {
+    if (isMaze) {
+      bgGrad.addColorStop(0, '#160f19');
+      bgGrad.addColorStop(0.55, '#211624');
+      bgGrad.addColorStop(1, '#120d15');
+    } else if (isLab) {
       bgGrad.addColorStop(0, '#0f1324');
       bgGrad.addColorStop(0.55, '#171c33');
       bgGrad.addColorStop(1, '#111424');
@@ -204,6 +220,29 @@ const GameEnvironment = {
     ctx.strokeRect(0, 48, width, 14);
     ctx.restore();
 
+    // Mechanical maze structural steel plates & guide baffles on Level 4+
+    if (isMaze) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.22)';
+      ctx.fillStyle = 'rgba(30, 20, 34, 0.55)';
+      ctx.lineWidth = 2;
+
+      // Left & right vertical maze frame pillars
+      ctx.fillRect(54, 234, 14, 148);
+      ctx.strokeRect(54, 234, 14, 148);
+      ctx.fillRect(892, 234, 14, 148);
+      ctx.strokeRect(892, 234, 14, 148);
+
+      // Diagonal mechanical maze guide rails under lofts
+      ctx.beginPath();
+      ctx.moveTo(68, 250);
+      ctx.lineTo(145, 310);
+      ctx.moveTo(892, 250);
+      ctx.lineTo(815, 310);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Drifting attic dust motes
     ctx.save();
     for (const mote of this.dustMotes) {
@@ -267,6 +306,22 @@ const GameEnvironment = {
         'rgba(180, 130, 46, 0.24)',
         'rgba(245, 158, 11, 0.5)'
       );
+    }
+
+    // Active Gearbox Maze gears on Level 4+
+    if (levelConfig && levelConfig.hasRotatingGears) {
+      for (const gear of this.mazeGears) {
+        drawGear(
+          ctx,
+          gear.x,
+          gear.y,
+          gear.radius,
+          gear.teeth,
+          time * gear.speed,
+          'rgba(251, 113, 133, 0.18)',
+          'rgba(251, 113, 133, 0.55)'
+        );
+      }
     }
   },
 
