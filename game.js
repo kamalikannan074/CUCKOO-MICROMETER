@@ -14,6 +14,7 @@ const GAME_STATES = Object.freeze({
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
   LEVEL_COMPLETE: 'LEVEL_COMPLETE',
+  RESTORATION: 'RESTORATION',
   GAME_OVER: 'GAME_OVER',
   VICTORY: 'VICTORY',
 });
@@ -34,6 +35,7 @@ const gameState = {
   levelTimeRemaining: 0,
   adjustmentsRemaining: null,
   menuTime: 0,
+  restorationTimer: 0,
   gameOverReason: 'Time Up',
 
   audio: {
@@ -224,6 +226,7 @@ function loadLevel(levelNumber) {
   gameState.roundsCompleted = 0;
   gameState.levelTimeRemaining = config.timeLimit;
   gameState.adjustmentsRemaining = config.maxAdjustments || null;
+  gameState.restorationTimer = 0;
   gameState.gameOverReason = 'Time Up';
   MicrometerDial.reset(10.0);
   MicrometerDial.onAdjustmentAttempt = () => {
@@ -344,7 +347,15 @@ function updatePlaying(dt) {
         bothRoutesDone
       ) {
         if (gameState.currentLevel >= LEVEL_CONFIGS.length) {
-          setScreen(GAME_STATES.VICTORY);
+          // Trigger Master Clock Restoration Sequence before final Victory
+          gameState.restorationTimer = 3.2;
+          PressureGauge.pressure = 0;
+          MarbleManager.spawnParticles(480, 200, '#fbbf24', 32);
+          playUiTone(523.25, 0.14);
+          setTimeout(() => playUiTone(659.25, 0.14), 120);
+          setTimeout(() => playUiTone(783.99, 0.16), 240);
+          setTimeout(() => playUiTone(1046.5, 0.28), 360);
+          setScreen(GAME_STATES.RESTORATION);
         } else {
           setScreen(GAME_STATES.LEVEL_COMPLETE);
         }
@@ -390,6 +401,21 @@ function updatePlaying(dt) {
   }
 }
 
+function updateRestoration(dt) {
+  gameState.elapsedTime += dt;
+  gameState.restorationTimer = Math.max(0, gameState.restorationTimer - dt);
+  PressureGauge.displayPressure = GameUtils.lerp(
+    PressureGauge.displayPressure,
+    0,
+    Math.min(1, dt * 4)
+  );
+  MarbleManager.update(dt, gameState.levelConfig, {});
+
+  if (gameState.restorationTimer <= 0) {
+    setScreen(GAME_STATES.VICTORY);
+  }
+}
+
 /**
  * Master update step called once per animation frame.
  * @param {number} dt - Elapsed seconds since previous frame.
@@ -405,6 +431,9 @@ function update(dt) {
       break;
     case GAME_STATES.PLAYING:
       updatePlaying(dt);
+      break;
+    case GAME_STATES.RESTORATION:
+      updateRestoration(dt);
       break;
     case GAME_STATES.PAUSED:
     case GAME_STATES.LEVEL_COMPLETE:
@@ -940,6 +969,35 @@ function render(ctx) {
         `Level ${gameState.currentLevel}  |  Calibrated ${gameState.roundsCompleted}/${gameState.levelConfig ? gameState.levelConfig.requiredRounds : 0}  |  Enter/R: Retry`
       );
       break;
+    case GAME_STATES.RESTORATION: {
+      renderBackground(ctx);
+      PendulumManager.render(ctx);
+      BridgeManager.render(ctx, gameState.levelConfig);
+      CuckooWeightManager.render(ctx);
+      MicrometerDial.render(ctx, gameState.levelConfig);
+      PressureGauge.render(ctx);
+      MarbleManager.render(ctx, gameState.levelConfig);
+      renderHUD(ctx);
+
+      const progress = 1 - gameState.restorationTimer / 3.2;
+      const pulseR = 60 + progress * 340;
+      ctx.save();
+      const burst = ctx.createRadialGradient(480, 200, 10, 480, 200, pulseR);
+      burst.addColorStop(0, `rgba(253, 224, 71, ${(0.55 * (1 - progress * 0.5)).toFixed(2)})`);
+      burst.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = burst;
+      ctx.beginPath();
+      ctx.arc(480, 200, pulseR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      renderCenteredPrompt(
+        ctx,
+        'Master Clock Restoring...',
+        'All Systems Synchronized — Pressure Normalized'
+      );
+      break;
+    }
     case GAME_STATES.VICTORY:
       renderBackground(ctx);
       BridgeManager.render(ctx, gameState.levelConfig);
@@ -947,7 +1005,7 @@ function render(ctx) {
       renderHUD(ctx);
       renderCenteredPrompt(
         ctx,
-        'Master Horologist Victory!',
+        'Master Clock Restored!',
         `Final Score: ${gameState.score}  |  Enter: Play Again  |  M: Menu`
       );
       break;
