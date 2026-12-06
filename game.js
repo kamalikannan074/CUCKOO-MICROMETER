@@ -222,6 +222,7 @@ function loadLevel(levelNumber) {
   gameState.roundsCompleted = 0;
   gameState.levelTimeRemaining = config.timeLimit;
   MicrometerDial.reset(10.0);
+  PendulumManager.reset(config);
 }
 
 /**
@@ -295,6 +296,7 @@ function updatePlaying(dt) {
   gameState.levelTimeRemaining = Math.max(0, gameState.levelTimeRemaining - dt);
 
   MicrometerDial.update(dt);
+  PendulumManager.update(dt);
 
   const selected = InputManager.processSelection();
   if (selected) {
@@ -675,12 +677,14 @@ function render(ctx) {
       break;
     case GAME_STATES.PLAYING:
       renderBackground(ctx);
+      PendulumManager.render(ctx);
       MicrometerDial.render(ctx, gameState.levelConfig);
       renderInteractables(ctx);
       renderHUD(ctx);
       break;
     case GAME_STATES.PAUSED:
       renderBackground(ctx);
+      PendulumManager.render(ctx);
       MicrometerDial.render(ctx, gameState.levelConfig);
       renderInteractables(ctx);
       renderHUD(ctx);
