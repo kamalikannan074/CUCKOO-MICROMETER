@@ -57,6 +57,20 @@ const GameEnvironment = {
   ],
 
   /**
+   * Check whether a circular entity { x, y, radius } collides with any active maze gear (Level 4+).
+   */
+  checkGearCollision(circle, levelConfig) {
+    if (!levelConfig || !levelConfig.hasRotatingGears) return null;
+    for (const gear of this.mazeGears) {
+      const dist = GameUtils.distance(circle.x, circle.y, gear.x, gear.y);
+      if (dist < circle.radius + gear.radius) {
+        return gear;
+      }
+    }
+    return null;
+  },
+
+  /**
    * Subtle floating dust motes in the attic light.
    */
   dustMotes: Array.from({ length: 24 }, (_, idx) => ({

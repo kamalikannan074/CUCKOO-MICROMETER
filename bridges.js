@@ -269,8 +269,8 @@ const BridgeManager = {
       b.errorMm = Math.abs(MicrometerDial.valueMm - b.targetMm);
       b.aligned = b.errorMm <= tolerance && this.gearWindowOpen;
 
-      // Moving bridge oscillation: settles smoothly when aligned, driven by gearWave when shifting
-      const oscScale = b.aligned ? 0.12 : 1.0;
+      // Moving bridge oscillation: locks completely flush when aligned, oscillates when misaligned
+      const oscScale = b.aligned ? 0 : 1.0;
       const oscOffset =
         (b.oscillateAmp && b.oscillateSpeed
           ? Math.sin(this.animTime * b.oscillateSpeed + (b.phase || 0)) *

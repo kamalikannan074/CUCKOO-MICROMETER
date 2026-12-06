@@ -263,19 +263,21 @@ const MarbleManager = {
         const prevBottom = prevY + m.radius;
         const currBottom = m.y + m.radius;
 
-        // Side-wall collision if bridge is raised in the marble's path (left or right)
+        // Side-wall collision if misaligned bridge is raised in the marble's path
         const hitLeftWall =
+          !bridge.aligned &&
           m.vx > 0 &&
           prevX + m.radius <= narrow.x + 6 &&
           m.x + m.radius >= narrow.x &&
-          m.y + m.radius > narrow.y + 5 &&
+          m.y + m.radius > narrow.y + 6 &&
           m.y - m.radius < narrow.y + narrow.height;
 
         const hitRightWall =
+          !bridge.aligned &&
           m.vx < 0 &&
           prevX - m.radius >= narrow.x + narrow.width - 6 &&
           m.x - m.radius <= narrow.x + narrow.width &&
-          m.y + m.radius > narrow.y + 5 &&
+          m.y + m.radius > narrow.y + 6 &&
           m.y - m.radius < narrow.y + narrow.height;
 
         if (hitLeftWall || hitRightWall) {
@@ -361,6 +363,28 @@ const MarbleManager = {
         this.spawnParticles(m.x, m.y, '#fbbf24', 10);
         if (typeof callbacks.onPendulumHit === 'function') {
           callbacks.onPendulumHit(m, weightHit.weight);
+        }
+      }
+
+      // Active Maze Gear collision (Level 4+ for fallen/low marbles)
+      const gearHit = GameEnvironment.checkGearCollision(m, levelConfig);
+      if (gearHit) {
+        const dx = m.x - gearHit.x;
+        const dy = m.y - gearHit.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = m.radius + gearHit.radius - dist;
+        if (overlap > 0) {
+          m.x += nx * overlap;
+          m.y += ny * overlap;
+        }
+        m.vx = nx * 165 + gearHit.speed * 40;
+        m.vy = Math.min(ny * 165, -110);
+        m.grounded = false;
+        this.spawnParticles(m.x, m.y, '#fb7185', 8);
+        if (typeof SoundEngine !== 'undefined') {
+          SoundEngine.playGearTick();
         }
       }
 
