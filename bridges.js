@@ -15,23 +15,58 @@ const BridgeManager = {
   reset(levelConfig) {
     const initialTargetMm = this.pickTargetMm(levelConfig);
     MicrometerDial.setTarget(initialTargetMm);
+    const sections = levelConfig && levelConfig.bridgeSections ? levelConfig.bridgeSections : 1;
 
-    this.bridges = [
-      {
-        id: 'main_calibration_bridge',
-        x: 320,
-        y: 284,
-        width: 268,
-        height: 14,
-        narrowInset: 12, // Strict narrow collision margin on left & right edges
-        minY: 244,
-        maxY: 324,
-        targetMm: initialTargetMm,
-        errorMm: 0,
-        aligned: false,
-        tiltAngle: 0,
-      },
-    ];
+    if (sections >= 2) {
+      // Multi-section counter-balanced calibration bridges
+      this.bridges = [
+        {
+          id: 'bridge_section_left',
+          x: 316,
+          y: 284,
+          width: 124,
+          height: 14,
+          narrowInset: 10,
+          minY: 244,
+          maxY: 324,
+          mode: 'direct',
+          targetMm: initialTargetMm,
+          errorMm: 0,
+          aligned: false,
+        },
+        {
+          id: 'bridge_section_right',
+          x: 464,
+          y: 284,
+          width: 124,
+          height: 14,
+          narrowInset: 10,
+          minY: 244,
+          maxY: 324,
+          mode: 'counter', // Levels up with left section only at targetMm
+          targetMm: initialTargetMm,
+          errorMm: 0,
+          aligned: false,
+        },
+      ];
+    } else {
+      this.bridges = [
+        {
+          id: 'main_calibration_bridge',
+          x: 320,
+          y: 284,
+          width: 268,
+          height: 14,
+          narrowInset: 12,
+          minY: 244,
+          maxY: 324,
+          mode: 'direct',
+          targetMm: initialTargetMm,
+          errorMm: 0,
+          aligned: false,
+        },
+      ];
+    }
 
     this.update(0, levelConfig);
   },
@@ -82,27 +117,31 @@ const BridgeManager = {
     );
 
     for (const b of this.bridges) {
-      b.y = Math.round(GameUtils.lerp(b.maxY, b.minY, t));
+      if (b.mode === 'counter') {
+        // Counter-balanced section: meets direct section at targetY when valueMm === targetMm
+        const targetY = this.getTargetY(b);
+        const directY = GameUtils.lerp(b.maxY, b.minY, t);
+        b.y = Math.round(GameUtils.clamp(2 * targetY - directY, b.minY, b.maxY));
+      } else {
+        b.y = Math.round(GameUtils.lerp(b.maxY, b.minY, t));
+      }
+
       b.errorMm = Math.abs(MicrometerDial.valueMm - b.targetMm);
       b.aligned = b.errorMm <= tolerance;
 
-      // Visual tilt when misaligned: positive/negative based on sign of error
-      const signedDiff = MicrometerDial.valueMm - b.targetMm;
-      b.tiltAngle = b.aligned
-        ? 0
-        : GameUtils.clamp(signedDiff * 0.015, -0.09, 0.09);
-
-      // Sync GameEnvironment.platforms[3] so environment/interactables stay aligned
-      if (GameEnvironment.platforms[3]) {
+      // Sync GameEnvironment.platforms[3] with the first bridge section
+      if (b === this.bridges[0] && GameEnvironment.platforms[3]) {
         GameEnvironment.platforms[3].x = b.x;
         GameEnvironment.platforms[3].y = b.y;
         GameEnvironment.platforms[3].width = b.width;
         GameEnvironment.platforms[3].height = b.height;
       }
 
-      const microObj = InputManager.interactables.find((item) => item.id === 'micrometer');
-      if (microObj) {
-        microObj.y = b.y - microObj.height;
+      if (b === this.bridges[0]) {
+        const microObj = InputManager.interactables.find((item) => item.id === 'micrometer');
+        if (microObj) {
+          microObj.y = b.y - microObj.height;
+        }
       }
     }
   },
@@ -125,10 +164,26 @@ const BridgeManager = {
   render(ctx, levelConfig) {
     const tolerance = levelConfig ? levelConfig.tolerance : 0.5;
 
-    for (const b of this.bridges) {
+    for (let bIdx = 0; bIdx < this.bridges.length; bIdx += 1) {
+      const b = this.bridges[bIdx];
       const targetY = this.getTargetY(b);
 
       ctx.save();
+
+      // Draw wooden plank & brass brackets for additional bridge sections
+      if (bIdx > 0) {
+        const woodGrad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.height);
+        woodGrad.addColorStop(0, '#6e472b');
+        woodGrad.addColorStop(1, '#3b2314');
+        ctx.fillStyle = woodGrad;
+        ctx.fillRect(b.x, b.y, b.width, b.height);
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(b.x, b.y, 8, b.height);
+        ctx.fillRect(b.x + b.width - 8, b.y, 8, b.height);
+        ctx.strokeStyle = '#24140b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(b.x, b.y, b.width, b.height);
+      }
 
       // 1. Target height guide rails on left and right of the bridge
       ctx.strokeStyle = b.aligned
@@ -188,15 +243,18 @@ const BridgeManager = {
         ctx.fillText(`N${idx + 1}`, nx, b.y + b.height / 2);
       });
 
-      // 3. Target vs Current readout badge above bridge
-      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      ctx.fillStyle = b.aligned ? '#6ee7b7' : '#fcd34d';
-      const statusLabel = b.aligned
-        ? `TARGET ${b.targetMm.toFixed(2)} mm  [ALIGNED]`
-        : `TARGET ${b.targetMm.toFixed(2)} mm  (±${tolerance.toFixed(2)} mm)`;
-      ctx.fillText(statusLabel, b.x + b.width / 2, b.y - 58);
+      // 3. Target vs Current readout badge above bridge (centered over span)
+      if (bIdx === 0) {
+        const spanCenterX = this.bridges.length > 1 ? 452 : b.x + b.width / 2;
+        ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = b.aligned ? '#6ee7b7' : '#fcd34d';
+        const statusLabel = b.aligned
+          ? `TARGET ${b.targetMm.toFixed(2)} mm  [ALIGNED]`
+          : `TARGET ${b.targetMm.toFixed(2)} mm  (±${tolerance.toFixed(2)} mm)`;
+        ctx.fillText(statusLabel, spanCenterX, b.y - 58);
+      }
 
       ctx.restore();
     }

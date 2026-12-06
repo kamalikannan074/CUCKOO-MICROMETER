@@ -300,6 +300,7 @@ function updatePlaying(dt) {
   gameState.elapsedTime += dt;
   gameState.levelTimeRemaining = Math.max(0, gameState.levelTimeRemaining - dt);
 
+  GameEnvironment.updateCuckooWeights(gameState.elapsedTime, gameState.levelConfig);
   MicrometerDial.update(dt);
   BridgeManager.update(dt, gameState.levelConfig);
   PendulumManager.update(dt);

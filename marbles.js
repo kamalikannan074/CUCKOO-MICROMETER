@@ -239,6 +239,20 @@ const MarbleManager = {
         }
       }
 
+      // Active Cuckoo Weight collision (Level 2+)
+      const hitWeight = GameEnvironment.checkCuckooWeightCollision(m, levelConfig);
+      if (hitWeight) {
+        m.vx = m.x < hitWeight.x ? -Math.abs(m.vx) * 0.7 : Math.abs(m.vx) * 0.8;
+        m.vy = -110;
+        m.grounded = false;
+        this.lastEventText = 'Cuckoo Weight Impact!';
+        this.lastEventTimer = 1.1;
+        this.spawnParticles(m.x, m.y, '#fbbf24', 8);
+        if (typeof callbacks.onPendulumHit === 'function') {
+          callbacks.onPendulumHit(m, hitWeight);
+        }
+      }
+
       // Destination detection
       const closestX = GameUtils.clamp(
         m.x,

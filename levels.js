@@ -26,8 +26,8 @@ const LEVEL_CONFIGS = [
   },
   {
     id: 2,
-    name: 'Brass Pendulum',
-    description: 'Tighter micrometer tolerances and brisker cuckoo chimes.',
+    name: 'High-Pressure Cuckoo Chamber',
+    description: 'Moving pendulums, active cuckoo weights, and dual bridge sections.',
     targetScore: 1000,
     requiredRounds: 7,
     timeLimit: 65,
@@ -37,6 +37,7 @@ const LEVEL_CONFIGS = [
     stationaryPendulums: false,
     hasCuckooWeights: true,
     micrometerNodes: 2,
+    bridgeSections: 2,
     marbleRoutes: 1,
     theme: {
       background: '#1a1b26',
