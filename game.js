@@ -226,6 +226,7 @@ function loadLevel(levelNumber) {
   MicrometerDial.reset(10.0);
   BridgeManager.reset(config);
   PendulumManager.reset(config);
+  CuckooWeightManager.reset(config);
   MarbleManager.reset(config);
   PressureGauge.reset();
 }
@@ -300,10 +301,10 @@ function updatePlaying(dt) {
   gameState.elapsedTime += dt;
   gameState.levelTimeRemaining = Math.max(0, gameState.levelTimeRemaining - dt);
 
-  GameEnvironment.updateCuckooWeights(gameState.elapsedTime, gameState.levelConfig);
   MicrometerDial.update(dt);
   BridgeManager.update(dt, gameState.levelConfig);
   PendulumManager.update(dt);
+  CuckooWeightManager.update(dt);
   MarbleManager.update(dt, gameState.levelConfig, {
     onGoal: () => {
       gameState.streak += 1;
@@ -867,6 +868,7 @@ function render(ctx) {
       renderBackground(ctx);
       PendulumManager.render(ctx);
       BridgeManager.render(ctx, gameState.levelConfig);
+      CuckooWeightManager.render(ctx);
       MicrometerDial.render(ctx, gameState.levelConfig);
       PressureGauge.render(ctx);
       renderInteractables(ctx);
@@ -878,6 +880,7 @@ function render(ctx) {
       renderBackground(ctx);
       PendulumManager.render(ctx);
       BridgeManager.render(ctx, gameState.levelConfig);
+      CuckooWeightManager.render(ctx);
       MicrometerDial.render(ctx, gameState.levelConfig);
       PressureGauge.render(ctx);
       renderInteractables(ctx);

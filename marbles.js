@@ -240,16 +240,20 @@ const MarbleManager = {
       }
 
       // Active Cuckoo Weight collision (Level 2+)
-      const hitWeight = GameEnvironment.checkCuckooWeightCollision(m, levelConfig);
-      if (hitWeight) {
-        m.vx = m.x < hitWeight.x ? -Math.abs(m.vx) * 0.7 : Math.abs(m.vx) * 0.8;
-        m.vy = -110;
+      const weightHit = CuckooWeightManager.checkMarbleCollision(m);
+      if (weightHit) {
+        m.x += weightHit.nx * weightHit.overlap;
+        m.y += weightHit.ny * weightHit.overlap;
+        m.vx = weightHit.nx !== 0 ? weightHit.nx * 155 : -m.vx * 0.7;
+        m.vy = weightHit.ny < 0 ? -125 : 75;
         m.grounded = false;
-        this.lastEventText = 'Cuckoo Weight Impact!';
-        this.lastEventTimer = 1.1;
-        this.spawnParticles(m.x, m.y, '#fbbf24', 8);
+        this.lastEventText = weightHit.weight.obstructingBridge
+          ? 'Weight Obstructing Bridge!'
+          : 'Cuckoo Weight Impact!';
+        this.lastEventTimer = 1.2;
+        this.spawnParticles(m.x, m.y, '#fbbf24', 10);
         if (typeof callbacks.onPendulumHit === 'function') {
-          callbacks.onPendulumHit(m, hitWeight);
+          callbacks.onPendulumHit(m, weightHit.weight);
         }
       }
 

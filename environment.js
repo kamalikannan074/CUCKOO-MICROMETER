@@ -36,64 +36,6 @@ const GameEnvironment = {
   ],
 
   /**
-   * Active bobbing cuckoo weight objects (enabled on Level 2+).
-   */
-  cuckooWeights: [
-    {
-      id: 'weight_left',
-      x: 300,
-      topY: 62,
-      baseLen: 112,
-      amplitude: 34,
-      speed: 1.8,
-      phase: 0,
-      width: 16,
-      height: 30,
-      y: 174,
-    },
-    {
-      id: 'weight_right',
-      x: 612,
-      topY: 62,
-      baseLen: 196,
-      amplitude: 38,
-      speed: 2.1,
-      phase: Math.PI * 0.7,
-      width: 16,
-      height: 30,
-      y: 258,
-    },
-  ],
-
-  /**
-   * Update active cuckoo weight vertical bobbing motion.
-   */
-  updateCuckooWeights(time, levelConfig) {
-    if (!levelConfig || levelConfig.hasCuckooWeights === false) return;
-    const mult = levelConfig.speedMultiplier || 1.0;
-    for (const w of this.cuckooWeights) {
-      w.y = w.topY + w.baseLen + Math.sin(time * w.speed * mult + w.phase) * w.amplitude;
-    }
-  },
-
-  /**
-   * Check whether a circular entity { x, y, radius } collides with any active cuckoo weight.
-   */
-  checkCuckooWeightCollision(circle, levelConfig) {
-    if (!levelConfig || levelConfig.hasCuckooWeights === false) return null;
-    for (const w of this.cuckooWeights) {
-      const rx = w.x - w.width / 2;
-      const ry = w.y;
-      const cx = GameUtils.clamp(circle.x, rx, rx + w.width);
-      const cy = GameUtils.clamp(circle.y, ry, ry + w.height);
-      if (GameUtils.distance(circle.x, circle.y, cx, cy) <= circle.radius) {
-        return w;
-      }
-    }
-    return null;
-  },
-
-  /**
    * Subtle floating dust motes in the attic light.
    */
   dustMotes: Array.from({ length: 24 }, (_, idx) => ({
@@ -267,7 +209,7 @@ const GameEnvironment = {
     ctx.stroke();
     ctx.restore();
 
-    // Rotating brass gears
+    // Decorative brass gears
     for (const gear of this.brassGears) {
       drawGear(
         ctx,
@@ -279,33 +221,6 @@ const GameEnvironment = {
         'rgba(180, 130, 46, 0.24)',
         'rgba(245, 158, 11, 0.5)'
       );
-    }
-
-    // Hanging brass cuckoo weights (disabled on Level 1 Training Attic)
-    const showWeights = !levelConfig || levelConfig.hasCuckooWeights !== false;
-    if (showWeights) {
-      for (const w of this.cuckooWeights) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(w.x, w.topY);
-        ctx.lineTo(w.x, w.y);
-        ctx.stroke();
-
-        const bodyX = w.x - w.width / 2;
-        const bodyY = w.y;
-        const wGrad = ctx.createLinearGradient(bodyX, bodyY, bodyX + w.width, bodyY);
-        wGrad.addColorStop(0, '#926018');
-        wGrad.addColorStop(0.5, '#fbbf24');
-        wGrad.addColorStop(1, '#784e12');
-        ctx.fillStyle = wGrad;
-        ctx.fillRect(bodyX, bodyY, w.width, w.height);
-        ctx.strokeStyle = '#fde68a';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(bodyX, bodyY, w.width, w.height);
-        ctx.restore();
-      }
     }
   },
 
