@@ -110,13 +110,20 @@ const PendulumManager = {
   update(dt) {
     if (this.stationary) return;
 
-    for (const p of this.pendulums) {
+    for (let idx = 0; idx < this.pendulums.length; idx += 1) {
+      const p = this.pendulums[idx];
+      const prevAngle = p.angle;
       p.time += dt;
       const omega = p.baseSpeed * this.speedMultiplier;
       const theta = omega * p.time + p.phase;
 
       p.angle = Math.sin(theta) * p.maxAngle;
       p.angularVelocity = Math.cos(theta) * p.maxAngle * omega;
+
+      // Play horological escapement tick/tock when primary pendulum crosses center
+      if (idx === 0 && prevAngle * p.angle < 0 && typeof SoundEngine !== 'undefined') {
+        SoundEngine.playPendulumTick(p.angle > 0);
+      }
 
       p.bobX = p.pivotX + Math.sin(p.angle) * p.length;
       p.bobY = p.pivotY + Math.cos(p.angle) * p.length;

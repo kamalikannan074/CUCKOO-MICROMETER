@@ -77,6 +77,10 @@ const MicrometerDial = {
       this.atLimit = null;
     }
 
+    if (typeof SoundEngine !== 'undefined') {
+      SoundEngine.playMicrometerClick();
+    }
+
     this.angle = (this.valueMm - 10.0) / this.mmPerRadian;
     this.syncBridgePosition();
   },

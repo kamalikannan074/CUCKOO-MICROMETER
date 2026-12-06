@@ -37,6 +37,8 @@ const gameState = {
   adjustmentsUsed: 0,
   menuTime: 0,
   restorationTimer: 0,
+  cuckooChimeTimer: 0,
+  transitionAlpha: 0,
   gameOverReason: 'Time Up',
 
   audio: {
@@ -150,6 +152,7 @@ function saveSoundSettings() {
 
 function syncSoundUI() {
   const { soundToggleBtn, soundIcon, soundLabel, volumeSlider } = gameState.ui;
+  SoundEngine.setSettings(gameState.audio.enabled, gameState.audio.volume);
   if (!soundToggleBtn || !soundIcon || !soundLabel || !volumeSlider) return;
 
   const isOn = gameState.audio.enabled && gameState.audio.volume > 0;
@@ -160,34 +163,7 @@ function syncSoundUI() {
 }
 
 function playUiTone(frequency = 660, duration = 0.06) {
-  if (!gameState.audio.enabled || gameState.audio.volume <= 0) return;
-
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtx) return;
-
-  if (!gameState.audio.ctx) {
-    gameState.audio.ctx = new AudioCtx();
-  }
-  const audioCtx = gameState.audio.ctx;
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
-  }
-
-  const now = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(frequency, now);
-
-  const peakGain = 0.14 * gameState.audio.volume;
-  gain.gain.setValueAtTime(peakGain, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start(now);
-  osc.stop(now + duration);
+  SoundEngine.playUiClick(frequency, duration);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -239,8 +215,20 @@ function syncMenuOverlay() {
  * @param {string} nextScreen
  */
 function setScreen(nextScreen) {
+  if (gameState.screen !== nextScreen) {
+    gameState.transitionAlpha = 0.55;
+  }
   gameState.screen = nextScreen;
   syncMenuOverlay();
+
+  if (nextScreen === GAME_STATES.PLAYING) {
+    SoundEngine.startMusic();
+  } else if (
+    nextScreen === GAME_STATES.PAUSED ||
+    nextScreen === GAME_STATES.GAME_OVER
+  ) {
+    SoundEngine.stopMusic();
+  }
 }
 
 /**
@@ -256,6 +244,7 @@ function loadLevel(levelNumber) {
   gameState.adjustmentsRemaining = config.maxAdjustments || null;
   gameState.adjustmentsUsed = 0;
   gameState.restorationTimer = 0;
+  gameState.cuckooChimeTimer = 0;
   gameState.gameOverReason = 'Time Up';
   MicrometerDial.reset(10.0);
   MicrometerDial.onAdjustmentAttempt = () => {
@@ -352,6 +341,20 @@ function updatePlaying(dt) {
   BridgeManager.update(dt, gameState.levelConfig);
   PendulumManager.update(dt);
   CuckooWeightManager.update(dt);
+
+  // Periodic cuckoo clock chime & gear rotation audio cues
+  if (gameState.levelConfig) {
+    if (gameState.levelConfig.hasCuckooWeights) {
+      gameState.cuckooChimeTimer += dt;
+      if (gameState.cuckooChimeTimer >= (gameState.levelConfig.cuckooInterval || 3.5)) {
+        gameState.cuckooChimeTimer = 0;
+        SoundEngine.playCuckooCall();
+      }
+    }
+    if (gameState.levelConfig.hasRotatingGears && !BridgeManager.gearWindowOpen) {
+      SoundEngine.playGearTick();
+    }
+  }
   MarbleManager.update(dt, gameState.levelConfig, {
     onGoal: () => {
       gameState.streak += 1;
@@ -384,12 +387,10 @@ function updatePlaying(dt) {
           gameState.restorationTimer = 3.2;
           PressureGauge.pressure = 0;
           MarbleManager.spawnParticles(480, 200, '#fbbf24', 32);
-          playUiTone(523.25, 0.14);
-          setTimeout(() => playUiTone(659.25, 0.14), 120);
-          setTimeout(() => playUiTone(783.99, 0.16), 240);
-          setTimeout(() => playUiTone(1046.5, 0.28), 360);
+          SoundEngine.playVictoryFanfare();
           setScreen(GAME_STATES.RESTORATION);
         } else {
+          SoundEngine.playVictoryFanfare();
           setScreen(GAME_STATES.LEVEL_COMPLETE);
         }
       } else {
@@ -414,11 +415,11 @@ function updatePlaying(dt) {
 
   PressureGauge.update(dt, gameState.levelConfig, {
     onWarningBeep: (zone) => {
-      playUiTone(zone === 'critical' ? 980 : 620, zone === 'critical' ? 0.08 : 0.05);
+      SoundEngine.playPressureWarning(zone);
     },
     onRedline: () => {
       gameState.gameOverReason = 'Pressure Redline Failure!';
-      playUiTone(140, 0.35);
+      SoundEngine.playFailureSound();
       setScreen(GAME_STATES.GAME_OVER);
     },
   });
@@ -430,6 +431,7 @@ function updatePlaying(dt) {
 
   if (gameState.levelTimeRemaining <= 0) {
     gameState.gameOverReason = 'Time Up';
+    SoundEngine.playFailureSound();
     setScreen(GAME_STATES.GAME_OVER);
   }
 }
@@ -455,6 +457,10 @@ function updateRestoration(dt) {
  */
 function update(dt) {
   updateLoopMetrics(dt);
+
+  if (gameState.transitionAlpha > 0) {
+    gameState.transitionAlpha = Math.max(0, gameState.transitionAlpha - dt * 2.2);
+  }
 
   switch (gameState.screen) {
     case GAME_STATES.MENU:
@@ -1039,6 +1045,14 @@ function render(ctx) {
     default:
       renderBackground(ctx);
       break;
+  }
+
+  // Smooth fade transition overlay on screen changes
+  if (gameState.transitionAlpha > 0) {
+    ctx.save();
+    ctx.fillStyle = `rgba(10, 12, 18, ${gameState.transitionAlpha.toFixed(3)})`;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.restore();
   }
 }
 

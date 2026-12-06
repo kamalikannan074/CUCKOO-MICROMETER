@@ -211,6 +211,9 @@ const MarbleManager = {
       if (m.grounded) {
         const targetVx = this.BASE_ROLL_SPEED * m.speedMultiplier * (m.direction || 1);
         m.vx = GameUtils.lerp(m.vx, targetVx, Math.min(1, dt * 4.5));
+        if (Math.abs(m.vx) > 40 && typeof SoundEngine !== 'undefined') {
+          SoundEngine.playMarbleRollTick();
+        }
       }
 
       // Integrate position
@@ -244,6 +247,9 @@ const MarbleManager = {
           m.y = plat.y - m.radius;
           if (m.vy > 150) {
             m.vy = -m.vy * this.RESTITUTION;
+            if (typeof SoundEngine !== 'undefined') {
+              SoundEngine.playMarbleLanding();
+            }
           } else {
             m.vy = 0;
             m.grounded = true;
