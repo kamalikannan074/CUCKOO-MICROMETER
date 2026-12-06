@@ -331,7 +331,8 @@ function updatePlaying(dt) {
       playUiTone(880, 0.12);
 
       const routes = gameState.levelConfig ? gameState.levelConfig.marbleRoutes || 1 : 1;
-      const minPerRoute = gameState.currentLevel >= 5 ? 4 : 1;
+      const minPerRoute =
+        gameState.currentLevel >= 6 ? 5 : gameState.currentLevel >= 5 ? 4 : 1;
       const bothRoutesDone =
         routes < 2 ||
         (MarbleManager.routeCompletions.A >= minPerRoute &&

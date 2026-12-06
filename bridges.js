@@ -20,7 +20,79 @@ const BridgeManager = {
     MicrometerDial.setTarget(initialTargetMm);
     const sections = levelConfig && levelConfig.bridgeSections ? levelConfig.bridgeSections : 1;
 
-    if (sections >= 3) {
+    if (sections >= 4) {
+      // Level 6: Four-section complex bridge network
+      this.bridges = [
+        {
+          id: 'bridge_n1',
+          x: 310,
+          y: 284,
+          width: 62,
+          height: 14,
+          narrowInset: 6,
+          minY: 244,
+          maxY: 324,
+          mode: 'direct',
+          oscillateAmp: 9,
+          oscillateSpeed: 2.3,
+          phase: 0,
+          targetMm: initialTargetMm,
+          errorMm: 0,
+          aligned: false,
+        },
+        {
+          id: 'bridge_n2',
+          x: 382,
+          y: 284,
+          width: 62,
+          height: 14,
+          narrowInset: 6,
+          minY: 244,
+          maxY: 324,
+          mode: 'oscillate',
+          oscillateAmp: 12,
+          oscillateSpeed: 2.7,
+          phase: 1.2,
+          targetMm: initialTargetMm,
+          errorMm: 0,
+          aligned: false,
+        },
+        {
+          id: 'bridge_n3',
+          x: 454,
+          y: 284,
+          width: 62,
+          height: 14,
+          narrowInset: 6,
+          minY: 244,
+          maxY: 324,
+          mode: 'counter',
+          oscillateAmp: 12,
+          oscillateSpeed: 2.7,
+          phase: 2.4,
+          targetMm: initialTargetMm,
+          errorMm: 0,
+          aligned: false,
+        },
+        {
+          id: 'bridge_n4',
+          x: 526,
+          y: 284,
+          width: 62,
+          height: 14,
+          narrowInset: 6,
+          minY: 244,
+          maxY: 324,
+          mode: 'direct',
+          oscillateAmp: 9,
+          oscillateSpeed: 2.3,
+          phase: 3.6,
+          targetMm: initialTargetMm,
+          errorMm: 0,
+          aligned: false,
+        },
+      ];
+    } else if (sections === 3) {
       // Level 4: Three moving bridge sections across the Gearbox Bridge Maze
       this.bridges = [
         {

@@ -449,7 +449,12 @@ const MarbleManager = {
     for (let gIdx = 0; gIdx < goalCups.length; gIdx += 1) {
       const d = goalCups[gIdx];
       const routeKey = gIdx === 0 ? 'A' : 'B';
-      const minReq = levelConfig && levelConfig.id >= 5 ? 4 : 1;
+      const minReq =
+        levelConfig && levelConfig.id >= 6
+          ? 5
+          : levelConfig && levelConfig.id >= 5
+            ? 4
+            : 1;
       const count = this.routeCompletions[routeKey];
       const routeDone = count >= minReq;
 

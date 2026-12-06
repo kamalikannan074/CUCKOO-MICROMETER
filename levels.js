@@ -109,6 +109,30 @@ const LEVEL_CONFIGS = [
       accent: '#f97316',
     },
   },
+  {
+    id: 6,
+    name: 'Master Clock Restoration',
+    description: 'Restore the central Master Clock across complex bridge networks, gears, pendulums, and weights.',
+    targetScore: 5000,
+    requiredRounds: 14,
+    timeLimit: 100,
+    tolerance: 0.08,
+    cuckooInterval: 2.0,
+    speedMultiplier: 1.85,
+    stationaryPendulums: false,
+    hasCuckooWeights: true,
+    hasRotatingGears: true,
+    hasMasterClock: true,
+    interconnectedBridges: true,
+    micrometerNodes: 5,
+    bridgeSections: 4,
+    marbleRoutes: 2,
+    maxAdjustments: 30,
+    theme: {
+      background: '#14121d',
+      accent: '#fbbf24',
+    },
+  },
 ];
 
 /**

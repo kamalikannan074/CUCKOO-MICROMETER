@@ -47,6 +47,16 @@ const GameEnvironment = {
   ],
 
   /**
+   * Additional gear clusters for Level 6 Master Clock Restoration.
+   */
+  masterGearSystems: [
+    { x: 96, y: 295, radius: 34, teeth: 12, speed: 0.85 },
+    { x: 864, y: 295, radius: 34, teeth: 12, speed: -0.85 },
+    { x: 356, y: 150, radius: 28, teeth: 10, speed: -1.1 },
+    { x: 604, y: 150, radius: 28, teeth: 10, speed: 1.1 },
+  ],
+
+  /**
    * Subtle floating dust motes in the attic light.
    */
   dustMotes: Array.from({ length: 24 }, (_, idx) => ({
@@ -63,12 +73,17 @@ const GameEnvironment = {
   renderAtticBackdrop(ctx, width, height, time, levelConfig) {
     const accent = levelConfig ? levelConfig.theme.accent : '#f59e0b';
 
-    // Warm dark attic gradient (Lab on Level 3, Gearbox Maze on Level 4, Chaos Tower on Level 5)
+    // Warm dark attic gradient (Lab L3, Gearbox Maze L4, Chaos Tower L5, Master Clock L6)
     const isLab = levelConfig && levelConfig.id === 3;
     const isMaze = levelConfig && levelConfig.id === 4;
-    const isTower = levelConfig && levelConfig.id >= 5;
+    const isTower = levelConfig && levelConfig.id === 5;
+    const isMaster = levelConfig && levelConfig.id >= 6;
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    if (isTower) {
+    if (isMaster) {
+      bgGrad.addColorStop(0, '#0c0d18');
+      bgGrad.addColorStop(0.5, '#191729');
+      bgGrad.addColorStop(1, '#100e17');
+    } else if (isTower) {
       bgGrad.addColorStop(0, '#140c16');
       bgGrad.addColorStop(0.5, '#24141d');
       bgGrad.addColorStop(1, '#120b12');
@@ -226,7 +241,7 @@ const GameEnvironment = {
     ctx.restore();
 
     // Mechanical maze structural steel plates & guide baffles on Level 4+
-    if (isMaze || isTower) {
+    if (isMaze || isTower || isMaster) {
       ctx.save();
       ctx.strokeStyle = 'rgba(251, 113, 133, 0.22)';
       ctx.fillStyle = 'rgba(30, 20, 34, 0.55)';
@@ -309,6 +324,68 @@ const GameEnvironment = {
       ctx.restore();
     }
 
+    // Central Master Clock centerpiece on Level 6
+    if (isMaster) {
+      ctx.save();
+      const mcX = width * 0.5;
+      const mcY = 200;
+      const mcR = 152;
+
+      // Golden Master Clock halo
+      const mcGlow = ctx.createRadialGradient(mcX, mcY, 30, mcX, mcY, mcR + 30);
+      mcGlow.addColorStop(0, 'rgba(251, 191, 36, 0.14)');
+      mcGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = mcGlow;
+      ctx.beginPath();
+      ctx.arc(mcX, mcY, mcR + 30, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Double gold bezel rings
+      ctx.beginPath();
+      ctx.arc(mcX, mcY, mcR, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(mcX, mcY, mcR - 14, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 60 precision ticks
+      for (let i = 0; i < 60; i += 1) {
+        const a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+        const major = i % 5 === 0;
+        const rIn = major ? mcR - 22 : mcR - 14;
+        ctx.beginPath();
+        ctx.moveTo(mcX + Math.cos(a) * rIn, mcY + Math.sin(a) * rIn);
+        ctx.lineTo(mcX + Math.cos(a) * (mcR - 4), mcY + Math.sin(a) * (mcR - 4));
+        ctx.strokeStyle = major ? 'rgba(251, 191, 36, 0.55)' : 'rgba(226, 232, 240, 0.18)';
+        ctx.lineWidth = major ? 2.5 : 1;
+        ctx.stroke();
+      }
+
+      // Master Clock Hour & Minute Hands
+      const hA = time * 0.12 - Math.PI / 2;
+      const mA = time * 0.78 - Math.PI / 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mcX, mcY);
+      ctx.lineTo(mcX + Math.cos(hA) * 76, mcY + Math.sin(hA) * 76);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(mcX, mcY);
+      ctx.lineTo(mcX + Math.cos(mA) * 116, mcY + Math.sin(mA) * 116);
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Drifting attic dust motes
     ctx.save();
     for (const mote of this.dustMotes) {
@@ -386,6 +463,22 @@ const GameEnvironment = {
           time * gear.speed,
           'rgba(251, 113, 133, 0.18)',
           'rgba(251, 113, 133, 0.55)'
+        );
+      }
+    }
+
+    // Master Clock multiple gear systems on Level 6+
+    if (levelConfig && levelConfig.hasMasterClock) {
+      for (const gear of this.masterGearSystems) {
+        drawGear(
+          ctx,
+          gear.x,
+          gear.y,
+          gear.radius,
+          gear.teeth,
+          time * gear.speed,
+          'rgba(251, 191, 36, 0.2)',
+          'rgba(253, 224, 71, 0.6)'
         );
       }
     }
