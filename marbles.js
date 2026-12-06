@@ -7,8 +7,8 @@
  * and destination goal detection.
  */
 const MarbleManager = {
-  GRAVITY: 760, // px/s^2
-  BASE_ROLL_SPEED: 132, // px/s
+  GRAVITY: 680, // px/s^2
+  BASE_ROLL_SPEED: 160, // px/s
   RESTITUTION: 0.28,
 
   marbles: [],

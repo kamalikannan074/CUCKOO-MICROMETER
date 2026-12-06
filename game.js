@@ -652,6 +652,51 @@ function renderInteractables(ctx) {
   ctx.restore();
 }
 
+/**
+ * Render beginner-friendly introductory instructions on Level 1.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderIntroInstructions(ctx) {
+  if (!gameState.levelConfig || gameState.levelConfig.id !== 1) return;
+
+  const bridge = BridgeManager.bridges[0];
+  const isAligned = Boolean(bridge && bridge.aligned);
+  const line1 = isAligned
+    ? 'Bridge Aligned!'
+    : 'Step 1: Turn Micrometer Dial';
+  const line2 = isAligned
+    ? 'Watch the marble roll into GOAL.'
+    : 'Drag, Wheel, or Arrows to match TARGET.';
+
+  ctx.save();
+  ctx.fillStyle = isAligned
+    ? 'rgba(6, 78, 59, 0.88)'
+    : 'rgba(15, 23, 42, 0.88)';
+  ctx.strokeStyle = isAligned ? '#34d399' : '#38bdf8';
+  ctx.lineWidth = 1.5;
+
+  const boxX = 18;
+  const boxY = 56;
+  const boxW = 285;
+  const boxH = 44;
+
+  ctx.beginPath();
+  ctx.roundRect(boxX, boxY, boxW, boxH, 7);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = isAligned ? '#6ee7b7' : '#7dd3fc';
+  ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+  ctx.fillText(line1, boxX + 12, boxY + 14);
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '500 11px system-ui, -apple-system, sans-serif';
+  ctx.fillText(line2, boxX + 12, boxY + 31);
+  ctx.restore();
+}
+
 function renderBackground(ctx) {
   GameEnvironment.render(
     ctx,
@@ -690,8 +735,9 @@ function renderHUD(ctx) {
 
   ctx.fillStyle = '#e2e8f0';
   ctx.textAlign = 'center';
+  const required = config ? config.requiredRounds : 5;
   ctx.fillText(
-    `SCORE ${gameState.score}   |   TIME ${GameUtils.formatTime(gameState.levelTimeRemaining)}`,
+    `CALIBRATED ${gameState.roundsCompleted}/${required}   |   SCORE ${gameState.score}   |   TIME ${GameUtils.formatTime(gameState.levelTimeRemaining)}`,
     LOGICAL_WIDTH / 2,
     24
   );
@@ -737,6 +783,7 @@ function render(ctx) {
       renderInteractables(ctx);
       MarbleManager.render(ctx, gameState.levelConfig);
       renderHUD(ctx);
+      renderIntroInstructions(ctx);
       break;
     case GAME_STATES.PAUSED:
       renderBackground(ctx);
@@ -752,7 +799,11 @@ function render(ctx) {
     case GAME_STATES.LEVEL_COMPLETE:
       renderBackground(ctx);
       renderHUD(ctx);
-      renderCenteredPrompt(ctx, 'Level Complete', 'Press Enter to Continue');
+      renderCenteredPrompt(
+        ctx,
+        `Level ${gameState.currentLevel} Complete!`,
+        `Score: ${gameState.score}  |  Press Enter or Space for Next Level`
+      );
       break;
     case GAME_STATES.GAME_OVER:
       renderBackground(ctx);

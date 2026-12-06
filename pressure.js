@@ -73,11 +73,12 @@ const PressureGauge = {
     this.pulseTime += dt;
     const speedMult = levelConfig ? levelConfig.speedMultiplier : 1.0;
 
-    // 1. Pressure increase (base + misalignment penalty)
-    let netRate = this.baseRiseRate * speedMult;
+    // 1. Pressure increase (gentler on Level 1 Training Attic for beginners)
+    const isTraining = levelConfig && levelConfig.id === 1;
+    let netRate = (isTraining ? 1.4 : this.baseRiseRate) * speedMult;
     const mainBridge = BridgeManager.bridges[0];
     if (mainBridge && !mainBridge.aligned) {
-      netRate += this.misalignedRiseRate;
+      netRate += isTraining ? 1.6 : this.misalignedRiseRate;
     }
 
     // 2. Manual pressure decrease (hold KeyV or click/hold on the central gauge)

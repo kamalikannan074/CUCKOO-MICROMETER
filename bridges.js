@@ -19,13 +19,13 @@ const BridgeManager = {
     this.bridges = [
       {
         id: 'main_calibration_bridge',
-        x: 352,
-        y: 306,
-        width: 246,
+        x: 320,
+        y: 284,
+        width: 268,
         height: 14,
-        narrowInset: 14, // Strict narrow collision margin on left & right edges
-        minY: 246,
-        maxY: 346,
+        narrowInset: 12, // Strict narrow collision margin on left & right edges
+        minY: 244,
+        maxY: 324,
         targetMm: initialTargetMm,
         errorMm: 0,
         aligned: false,

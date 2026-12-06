@@ -15,9 +15,9 @@ const GameEnvironment = {
     // Lower-left shelf
     { x: 64, y: 382, width: 210, height: 22, style: 'shelf' },
     // Lower-right shelf
-    { x: 686, y: 382, width: 210, height: 22, style: 'shelf' },
+    { x: 636, y: 382, width: 260, height: 22, style: 'shelf' },
     // Center clockwork bridge
-    { x: 345, y: 306, width: 270, height: 22, style: 'shelf' },
+    { x: 320, y: 284, width: 268, height: 14, style: 'shelf' },
     // Upper-left attic loft
     { x: 110, y: 214, width: 175, height: 20, style: 'shelf' },
     // Upper-right attic loft
