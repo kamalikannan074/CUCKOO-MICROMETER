@@ -313,9 +313,15 @@ function updatePlaying(dt) {
       PressureGauge.addPressure(-24);
       playUiTone(880, 0.12);
 
+      const routes = gameState.levelConfig ? gameState.levelConfig.marbleRoutes || 1 : 1;
+      const bothRoutesDone =
+        routes < 2 ||
+        (MarbleManager.routeCompletions.A >= 1 && MarbleManager.routeCompletions.B >= 1);
+
       if (
         gameState.levelConfig &&
-        gameState.roundsCompleted >= gameState.levelConfig.requiredRounds
+        gameState.roundsCompleted >= gameState.levelConfig.requiredRounds &&
+        bothRoutesDone
       ) {
         if (gameState.currentLevel >= LEVEL_CONFIGS.length) {
           setScreen(GAME_STATES.VICTORY);

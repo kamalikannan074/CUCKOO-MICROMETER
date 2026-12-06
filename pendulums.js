@@ -45,12 +45,20 @@ const PendulumManager = {
     this.speedMultiplier = levelConfig ? levelConfig.speedMultiplier : 1.0;
     this.stationary = Boolean(levelConfig && levelConfig.stationaryPendulums);
 
-    this.pendulums = this.defaultConfigs.map((cfg) => {
+    this.pendulums = this.defaultConfigs.map((cfg, idx) => {
       const startAngle = this.stationary
         ? 0
         : Math.sin(cfg.phase) * cfg.maxAngle;
+      // On Level 3+, give twin pendulums clearly independent speeds for sync challenges
+      const levelSpeed =
+        levelConfig && levelConfig.id >= 3
+          ? idx === 0
+            ? 1.72
+            : 2.68
+          : cfg.baseSpeed;
       return {
         ...cfg,
+        baseSpeed: levelSpeed,
         maxAngle: this.stationary ? 0 : cfg.maxAngle,
         time: 0,
         angle: startAngle,

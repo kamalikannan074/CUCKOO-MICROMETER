@@ -15,6 +15,8 @@ const MarbleManager = {
   spawnPoint: { x: 132, y: 184 },
   spawnPointRight: { x: 816, y: 184 },
   nextRouteIndex: 0,
+  secondarySpawnTimer: 0,
+  routeCompletions: { A: 0, B: 0 },
 
   /**
    * Brass cuckoo receiver cup on the lower-right shelf (Route A).
@@ -49,9 +51,14 @@ const MarbleManager = {
     this.particles = [];
     this.respawnTimer = 0;
     this.nextRouteIndex = 0;
+    this.routeCompletions = { A: 0, B: 0 };
     this.lastEventText = '';
     this.lastEventTimer = 0;
-    this.spawnMarble(levelConfig);
+    this.spawnMarble(levelConfig, 0);
+
+    // On dual-route levels (Level 3+), stagger a second marble on Route B
+    const routes = levelConfig && levelConfig.marbleRoutes ? levelConfig.marbleRoutes : 1;
+    this.secondarySpawnTimer = routes >= 2 ? 1.5 : 0;
   },
 
   /**
@@ -77,12 +84,28 @@ const MarbleManager = {
   /**
    * Create and add a new marble at the upper-left loft.
    */
-  spawnMarble(levelConfig) {
+  spawnMarble(levelConfig, forcedRoute = null) {
     const speedMult = levelConfig ? levelConfig.speedMultiplier : 1.0;
     const routes = levelConfig && levelConfig.marbleRoutes ? levelConfig.marbleRoutes : 1;
-    const useRightRoute = routes >= 2 && this.nextRouteIndex % 2 === 1;
-    this.nextRouteIndex += 1;
 
+    let routeIdx = 0;
+    if (routes >= 2) {
+      if (forcedRoute !== null) {
+        routeIdx = forcedRoute;
+      } else {
+        // Prioritize whichever route still needs completion if one is at 0
+        if (this.routeCompletions.A === 0 && this.routeCompletions.B > 0) {
+          routeIdx = 0;
+        } else if (this.routeCompletions.B === 0 && this.routeCompletions.A > 0) {
+          routeIdx = 1;
+        } else {
+          routeIdx = this.nextRouteIndex % 2;
+        }
+        this.nextRouteIndex += 1;
+      }
+    }
+
+    const useRightRoute = routeIdx === 1;
     const dir = useRightRoute ? -1 : 1;
     const spawn = useRightRoute ? this.spawnPointRight : this.spawnPoint;
 
@@ -92,6 +115,7 @@ const MarbleManager = {
       vx: this.BASE_ROLL_SPEED * speedMult * 0.5 * dir,
       vy: 0,
       direction: dir,
+      route: useRightRoute ? 'B' : 'A',
       radius: 12,
       rotation: 0,
       grounded: false,
@@ -99,6 +123,45 @@ const MarbleManager = {
       speedMultiplier: speedMult,
       trail: [],
     });
+  },
+
+  /**
+   * Prevent two active marbles from overlapping or tunneling through each other.
+   */
+  resolveMarbleCollisions() {
+    for (let i = 0; i < this.marbles.length; i += 1) {
+      const a = this.marbles[i];
+      if (a.state !== 'active') continue;
+      for (let j = i + 1; j < this.marbles.length; j += 1) {
+        const b = this.marbles[j];
+        if (b.state !== 'active') continue;
+
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        const minDist = a.radius + b.radius + 1;
+
+        if (dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = (minDist - dist) * 0.5;
+
+          a.x -= nx * overlap;
+          a.y -= ny * overlap;
+          b.x += nx * overlap;
+          b.y += ny * overlap;
+
+          // Gentle elastic separation impulse
+          const relVx = b.vx - a.vx;
+          const sep = relVx * nx;
+          if (sep < 0) {
+            const impulse = -sep * 0.65;
+            a.vx -= nx * impulse;
+            b.vx += nx * impulse;
+          }
+        }
+      }
+    }
   },
 
   /**
@@ -125,6 +188,13 @@ const MarbleManager = {
       this.respawnTimer -= dt;
       if (this.respawnTimer <= 0) {
         this.spawnMarble(levelConfig);
+      }
+    }
+
+    if (this.secondarySpawnTimer > 0) {
+      this.secondarySpawnTimer -= dt;
+      if (this.secondarySpawnTimer <= 0) {
+        this.spawnMarble(levelConfig, 1);
       }
     }
 
@@ -298,7 +368,12 @@ const MarbleManager = {
         const closestY = GameUtils.clamp(m.y, goalRect.y, goalRect.y + goalRect.height);
         if (GameUtils.distance(m.x, m.y, closestX, closestY) <= m.radius) {
           m.state = 'goal';
-          this.lastEventText = 'Calibrated Delivery! +150';
+          if (m.route === 'B') {
+            this.routeCompletions.B += 1;
+          } else {
+            this.routeCompletions.A += 1;
+          }
+          this.lastEventText = `Route ${m.route} Calibrated! +150`;
           this.lastEventTimer = 1.6;
           this.respawnTimer = 0.85;
           this.spawnParticles(
@@ -336,6 +411,9 @@ const MarbleManager = {
       }
     }
 
+    // Prevent marble-to-marble overlap when two marbles are active
+    this.resolveMarbleCollisions();
+
     // Keep only active marbles for rendering
     this.marbles = this.marbles.filter((m) => m.state === 'active');
   },
@@ -368,9 +446,13 @@ const MarbleManager = {
     const routes = levelConfig && levelConfig.marbleRoutes ? levelConfig.marbleRoutes : 1;
     const goalCups = routes >= 2 ? [this.destination, this.destinationLeft] : [this.destination];
 
-    for (const d of goalCups) {
+    for (let gIdx = 0; gIdx < goalCups.length; gIdx += 1) {
+      const d = goalCups[gIdx];
+      const routeKey = gIdx === 0 ? 'A' : 'B';
+      const routeDone = this.routeCompletions[routeKey] >= 1;
+
       ctx.save();
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+      ctx.fillStyle = routeDone ? 'rgba(16, 185, 129, 0.34)' : 'rgba(16, 185, 129, 0.2)';
       ctx.strokeStyle = '#34d399';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -382,7 +464,13 @@ const MarbleManager = {
       ctx.font = '700 10px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('GOAL', d.x + d.width / 2, d.y + d.height / 2);
+      const label =
+        routes >= 2
+          ? routeDone
+            ? `GOAL ${routeKey} ✓`
+            : `GOAL ${routeKey}`
+          : 'GOAL';
+      ctx.fillText(label, d.x + d.width / 2, d.y + d.height / 2);
       ctx.restore();
     }
 
