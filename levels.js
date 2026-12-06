@@ -1,0 +1,78 @@
+'use strict';
+
+/**
+ * Level configuration definitions for Cuckoo Micrometer.
+ * Each level defines pacing, precision tolerance, and visual theme parameters.
+ */
+const LEVEL_CONFIGS = [
+  {
+    id: 1,
+    name: 'Workshop Warmup',
+    description: 'Calibrate the cuckoo clockwork with generous tolerances.',
+    targetScore: 500,
+    requiredRounds: 5,
+    timeLimit: 60,
+    tolerance: 0.5, // mm
+    cuckooInterval: 4.5, // seconds
+    speedMultiplier: 1.0,
+    theme: {
+      background: '#181c24',
+      accent: '#38bdf8',
+    },
+  },
+  {
+    id: 2,
+    name: 'Brass Pendulum',
+    description: 'Tighter micrometer tolerances and brisker cuckoo chimes.',
+    targetScore: 1000,
+    requiredRounds: 7,
+    timeLimit: 65,
+    tolerance: 0.3,
+    cuckooInterval: 3.8,
+    speedMultiplier: 1.2,
+    theme: {
+      background: '#1a1b26',
+      accent: '#f59e0b',
+    },
+  },
+  {
+    id: 3,
+    name: 'Escapement Sprint',
+    description: 'Fine-grain measurements under a ticking deadline.',
+    targetScore: 1600,
+    requiredRounds: 9,
+    timeLimit: 70,
+    tolerance: 0.18,
+    cuckooInterval: 3.2,
+    speedMultiplier: 1.45,
+    theme: {
+      background: '#1b1824',
+      accent: '#a78bfa',
+    },
+  },
+  {
+    id: 4,
+    name: 'Master Horologist',
+    description: 'Hairline precision with rapid cuckoo interruptions.',
+    targetScore: 2400,
+    requiredRounds: 12,
+    timeLimit: 75,
+    tolerance: 0.1,
+    cuckooInterval: 2.6,
+    speedMultiplier: 1.7,
+    theme: {
+      background: '#1f1720',
+      accent: '#fb7185',
+    },
+  },
+];
+
+/**
+ * Safely retrieve a level configuration by 1-based level number.
+ * Clamps to valid range if out of bounds.
+ * @param {number} levelNumber
+ */
+function getLevelConfig(levelNumber) {
+  const index = GameUtils.clamp(levelNumber - 1, 0, LEVEL_CONFIGS.length - 1);
+  return LEVEL_CONFIGS[index];
+}
