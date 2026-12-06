@@ -86,6 +86,29 @@ const LEVEL_CONFIGS = [
       accent: '#fb7185',
     },
   },
+  {
+    id: 5,
+    name: 'Cuckoo Chaos Tower',
+    description: 'Three pendulums, multiple cuckoo weights, and interconnected tower bridges.',
+    targetScore: 3500,
+    requiredRounds: 12,
+    timeLimit: 90,
+    tolerance: 0.1,
+    cuckooInterval: 2.2,
+    speedMultiplier: 1.7,
+    stationaryPendulums: false,
+    hasCuckooWeights: true,
+    hasRotatingGears: true,
+    interconnectedBridges: true,
+    micrometerNodes: 4,
+    bridgeSections: 3,
+    marbleRoutes: 2,
+    maxAdjustments: 28,
+    theme: {
+      background: '#17111a',
+      accent: '#f97316',
+    },
+  },
 ];
 
 /**

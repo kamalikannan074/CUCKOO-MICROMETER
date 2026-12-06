@@ -63,11 +63,16 @@ const GameEnvironment = {
   renderAtticBackdrop(ctx, width, height, time, levelConfig) {
     const accent = levelConfig ? levelConfig.theme.accent : '#f59e0b';
 
-    // Warm dark attic gradient (Lab on Level 3, Gearbox Bridge Maze on Level 4+)
+    // Warm dark attic gradient (Lab on Level 3, Gearbox Maze on Level 4, Chaos Tower on Level 5)
     const isLab = levelConfig && levelConfig.id === 3;
-    const isMaze = levelConfig && levelConfig.id >= 4;
+    const isMaze = levelConfig && levelConfig.id === 4;
+    const isTower = levelConfig && levelConfig.id >= 5;
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    if (isMaze) {
+    if (isTower) {
+      bgGrad.addColorStop(0, '#140c16');
+      bgGrad.addColorStop(0.5, '#24141d');
+      bgGrad.addColorStop(1, '#120b12');
+    } else if (isMaze) {
       bgGrad.addColorStop(0, '#160f19');
       bgGrad.addColorStop(0.55, '#211624');
       bgGrad.addColorStop(1, '#120d15');
@@ -221,7 +226,7 @@ const GameEnvironment = {
     ctx.restore();
 
     // Mechanical maze structural steel plates & guide baffles on Level 4+
-    if (isMaze) {
+    if (isMaze || isTower) {
       ctx.save();
       ctx.strokeStyle = 'rgba(251, 113, 133, 0.22)';
       ctx.fillStyle = 'rgba(30, 20, 34, 0.55)';
@@ -240,6 +245,67 @@ const GameEnvironment = {
       ctx.moveTo(892, 250);
       ctx.lineTo(815, 310);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Advanced Clock Tower Visuals on Level 5 (giant illuminated tower dial & twin belfry gables)
+    if (isTower) {
+      ctx.save();
+      const towerDialX = width * 0.5;
+      const towerDialY = 175;
+      const towerR = 136;
+
+      // Glowing amber tower clock ring
+      ctx.beginPath();
+      ctx.arc(towerDialX, towerDialY, towerR, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.28)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // 12 tower hour ticks
+      for (let h = 0; h < 12; h += 1) {
+        const a = (h / 12) * Math.PI * 2 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(
+          towerDialX + Math.cos(a) * (towerR - 14),
+          towerDialY + Math.sin(a) * (towerR - 14)
+        );
+        ctx.lineTo(
+          towerDialX + Math.cos(a) * (towerR - 3),
+          towerDialY + Math.sin(a) * (towerR - 3)
+        );
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // Sweeping tower clock hand
+      const handAngle = time * 0.65 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(towerDialX, towerDialY);
+      ctx.lineTo(
+        towerDialX + Math.cos(handAngle) * (towerR - 18),
+        towerDialY + Math.sin(handAngle) * (towerR - 18)
+      );
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.42)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Twin Cuckoo Belfry Gables (left & right)
+      const drawBelfry = (bx) => {
+        ctx.fillStyle = 'rgba(38, 22, 24, 0.72)';
+        ctx.strokeStyle = 'rgba(249, 115, 22, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx - 28, 128);
+        ctx.lineTo(bx, 86);
+        ctx.lineTo(bx + 28, 128);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      };
+      drawBelfry(182);
+      drawBelfry(778);
       ctx.restore();
     }
 

@@ -271,6 +271,31 @@ const BridgeManager = {
         ctx.strokeRect(b.x, b.y, b.width, b.height);
       }
 
+      // Interconnected brass linkage rods between bridge sections on Level 5
+      if (
+        levelConfig &&
+        levelConfig.interconnectedBridges &&
+        bIdx < this.bridges.length - 1
+      ) {
+        const nextB = this.bridges[bIdx + 1];
+        const x1 = b.x + b.width;
+        const y1 = b.y + b.height / 2;
+        const x2 = nextB.x;
+        const y2 = nextB.y + nextB.height / 2;
+
+        ctx.strokeStyle = b.aligned ? '#34d399' : '#f97316';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc((x1 + x2) / 2, (y1 + y2) / 2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // 1. Target height guide rails on left and right of the bridge
       ctx.strokeStyle = b.aligned
         ? 'rgba(52, 211, 153, 0.75)'

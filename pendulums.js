@@ -69,17 +69,18 @@ const PendulumManager = {
       };
     });
 
-    // Add a faster center-upper escapement pendulum on Level 4+
+    // Add a 3rd distinct center-upper escapement pendulum on Level 5 (or Level 4+)
     if (levelConfig && levelConfig.id >= 4) {
+      const isChaosTower = levelConfig.id >= 5;
       const centerCfg = {
         id: 'center_pendulum',
         pivotX: 480,
         pivotY: 62,
-        length: 126,
-        maxAngle: 0.44,
-        baseSpeed: 2.9,
+        length: isChaosTower ? 136 : 126,
+        maxAngle: isChaosTower ? 0.5 : 0.44,
+        baseSpeed: isChaosTower ? 3.25 : 2.9,
         phase: 1.1,
-        bobRadius: 14,
+        bobRadius: isChaosTower ? 15 : 14,
       };
       const initAngle = Math.sin(centerCfg.phase) * centerCfg.maxAngle;
       this.pendulums.push({

@@ -59,7 +59,25 @@ const CuckooWeightManager = {
     }
 
     const mult = levelConfig ? levelConfig.speedMultiplier : 1.0;
-    this.weights = this.defaultConfigs.map((cfg) => ({
+    const configs = [...this.defaultConfigs];
+
+    // Add a 4th active cuckoo weight in Level 5 (Cuckoo Chaos Tower)
+    if (levelConfig && levelConfig.id >= 5) {
+      configs.push({
+        id: 'weight_tower_aux',
+        x: 528,
+        topY: 62,
+        minY: 165,
+        maxY: 288,
+        speed: 2.55,
+        phase: 1.2,
+        cycleType: 'sawtooth_drop',
+        width: 16,
+        height: 30,
+      });
+    }
+
+    this.weights = configs.map((cfg) => ({
       ...cfg,
       time: 0,
       y: (cfg.minY + cfg.maxY) / 2,
