@@ -168,7 +168,7 @@ const MicrometerDial = {
 
     if (dir !== 0) {
       const fine = InputManager.isKeyHeld('ShiftLeft') || InputManager.isKeyHeld('ShiftRight');
-      const speedMmPerSec = fine ? 1.2 : 5.5;
+      const speedMmPerSec = fine ? 1.4 : 6.2;
       this.adjustByMm(dir * speedMmPerSec * dt);
       this.recordAttempt();
     }
@@ -210,6 +210,22 @@ const MicrometerDial = {
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = this.atLimit ? '#ef4444' : 'rgba(245, 158, 11, 0.55)';
+    ctx.stroke();
+
+    // Visual target position marker on the dial housing
+    const targetAngle = (this.targetMm - 10.0) / this.mmPerRadian - Math.PI / 2;
+    const markerR = this.radius + 7;
+    const mx = this.cx + Math.cos(targetAngle) * markerR;
+    const my = this.cy + Math.sin(targetAngle) * markerR;
+    const tolerance = levelConfig ? levelConfig.tolerance : 0.5;
+    const isNearTarget = Math.abs(this.valueMm - this.targetMm) <= tolerance;
+
+    ctx.beginPath();
+    ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = isNearTarget ? '#34d399' : '#fbbf24';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#0f172a';
     ctx.stroke();
 
     // 3. Rotating brass micrometer thimble

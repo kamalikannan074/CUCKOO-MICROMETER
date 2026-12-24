@@ -47,13 +47,13 @@ const GameEnvironment = {
   ],
 
   /**
-   * Additional gear clusters for Level 6 Master Clock Restoration.
+   * Additional gear clusters for Level 5 Master Clock Restoration.
    */
   masterGearSystems: [
-    { x: 96, y: 295, radius: 34, teeth: 12, speed: 0.85 },
-    { x: 864, y: 295, radius: 34, teeth: 12, speed: -0.85 },
-    { x: 356, y: 150, radius: 28, teeth: 10, speed: -1.1 },
-    { x: 604, y: 150, radius: 28, teeth: 10, speed: 1.1 },
+    { x: 96, y: 295, radius: 34, teeth: 12, speed: 0.45 },
+    { x: 864, y: 295, radius: 34, teeth: 12, speed: -0.45 },
+    { x: 356, y: 150, radius: 28, teeth: 10, speed: -0.55 },
+    { x: 604, y: 150, radius: 28, teeth: 10, speed: 0.55 },
   ],
 
   /**
@@ -87,20 +87,16 @@ const GameEnvironment = {
   renderAtticBackdrop(ctx, width, height, time, levelConfig) {
     const accent = levelConfig ? levelConfig.theme.accent : '#f59e0b';
 
-    // Warm dark attic gradient (Lab L3, Gearbox Maze L4, Chaos Tower L5, Master Clock L6)
+    // Warm dark attic gradient (Lab L3, Gearbox Maze L4, Master Clock L5)
     const isLab = levelConfig && levelConfig.id === 3;
     const isMaze = levelConfig && levelConfig.id === 4;
-    const isTower = levelConfig && levelConfig.id === 5;
-    const isMaster = levelConfig && levelConfig.id >= 6;
+    const isMaster = levelConfig && Boolean(levelConfig.hasMasterClock);
+    const isTower = isMaster;
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
     if (isMaster) {
       bgGrad.addColorStop(0, '#0c0d18');
       bgGrad.addColorStop(0.5, '#191729');
       bgGrad.addColorStop(1, '#100e17');
-    } else if (isTower) {
-      bgGrad.addColorStop(0, '#140c16');
-      bgGrad.addColorStop(0.5, '#24141d');
-      bgGrad.addColorStop(1, '#120b12');
     } else if (isMaze) {
       bgGrad.addColorStop(0, '#160f19');
       bgGrad.addColorStop(0.55, '#211624');
@@ -338,7 +334,7 @@ const GameEnvironment = {
       ctx.restore();
     }
 
-    // Central Master Clock centerpiece on Level 6
+    // Central Master Clock centerpiece on Level 5
     if (isMaster) {
       ctx.save();
       const mcX = width * 0.5;
@@ -467,6 +463,7 @@ const GameEnvironment = {
 
     // Active Gearbox Maze gears on Level 4+
     if (levelConfig && levelConfig.hasRotatingGears) {
+      const gearMult = levelConfig.gearSpeedMultiplier || 0.5;
       for (const gear of this.mazeGears) {
         drawGear(
           ctx,
@@ -474,15 +471,16 @@ const GameEnvironment = {
           gear.y,
           gear.radius,
           gear.teeth,
-          time * gear.speed,
+          time * gear.speed * gearMult,
           'rgba(251, 113, 133, 0.18)',
           'rgba(251, 113, 133, 0.55)'
         );
       }
     }
 
-    // Master Clock multiple gear systems on Level 6+
+    // Master Clock multiple gear systems on Level 5
     if (levelConfig && levelConfig.hasMasterClock) {
+      const gearMult = levelConfig.gearSpeedMultiplier || 0.5;
       for (const gear of this.masterGearSystems) {
         drawGear(
           ctx,
@@ -490,7 +488,7 @@ const GameEnvironment = {
           gear.y,
           gear.radius,
           gear.teeth,
-          time * gear.speed,
+          time * gear.speed * gearMult,
           'rgba(251, 191, 36, 0.2)',
           'rgba(253, 224, 71, 0.6)'
         );

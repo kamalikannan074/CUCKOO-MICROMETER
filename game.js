@@ -38,6 +38,7 @@ const gameState = {
   menuTime: 0,
   restorationTimer: 0,
   cuckooChimeTimer: 0,
+  struggleTimer: 0,
   transitionAlpha: 0,
   gameOverReason: 'Time Up',
 
@@ -223,6 +224,7 @@ function loadLevel(levelNumber) {
   gameState.adjustmentsUsed = 0;
   gameState.restorationTimer = 0;
   gameState.cuckooChimeTimer = 0;
+  gameState.struggleTimer = 0;
   gameState.gameOverReason = 'Time Up';
   MicrometerDial.reset(10.0);
   MicrometerDial.onAdjustmentAttempt = () => {
@@ -314,6 +316,7 @@ function updateLoopMetrics(dt) {
 function updatePlaying(dt) {
   gameState.elapsedTime += dt;
   gameState.levelTimeRemaining = Math.max(0, gameState.levelTimeRemaining - dt);
+  gameState.struggleTimer += dt;
 
   MicrometerDial.update(dt);
   BridgeManager.update(dt, gameState.levelConfig);
@@ -337,20 +340,23 @@ function updatePlaying(dt) {
     onGoal: () => {
       gameState.streak += 1;
       gameState.roundsCompleted += 1;
+      gameState.struggleTimer = 0;
       gameState.score += 150 + (gameState.streak - 1) * 25;
       if (gameState.adjustmentsRemaining !== null) {
         gameState.adjustmentsRemaining += 2;
       }
-      PressureGauge.addPressure(-24);
+      PressureGauge.addPressure(-28);
       playUiTone(880, 0.12);
 
       const routes = gameState.levelConfig ? gameState.levelConfig.marbleRoutes || 1 : 1;
-      const minPerRoute =
-        gameState.currentLevel >= 6 ? 5 : gameState.currentLevel >= 5 ? 4 : 1;
+      const obj = (gameState.levelConfig && gameState.levelConfig.routeObjectives) || {
+        A: 1,
+        B: 1,
+      };
       const bothRoutesDone =
         routes < 2 ||
-        (MarbleManager.routeCompletions.A >= minPerRoute &&
-          MarbleManager.routeCompletions.B >= minPerRoute);
+        (MarbleManager.routeCompletions.A >= (obj.A || 1) &&
+          MarbleManager.routeCompletions.B >= (obj.B || 1));
 
       if (
         gameState.levelConfig &&
@@ -362,9 +368,9 @@ function updatePlaying(dt) {
 
         if (gameState.currentLevel >= LEVEL_CONFIGS.length) {
           // Trigger Master Clock Restoration Sequence before final Victory
-          gameState.restorationTimer = 3.2;
+          gameState.restorationTimer = 3.6;
           PressureGauge.pressure = 0;
-          MarbleManager.spawnParticles(480, 200, '#fbbf24', 32);
+          MarbleManager.spawnParticles(480, 200, '#fbbf24', 36);
           SoundEngine.playVictoryFanfare();
           setScreen(GAME_STATES.RESTORATION);
         } else {
@@ -377,16 +383,18 @@ function updatePlaying(dt) {
     },
     onFall: () => {
       gameState.streak = 0;
-      PressureGauge.addPressure(8);
+      gameState.struggleTimer += 2.5;
+      PressureGauge.addPressure(4);
       playUiTone(220, 0.14);
     },
     onMisaligned: () => {
       gameState.streak = 0;
-      PressureGauge.addPressure(6);
+      gameState.struggleTimer += 2.0;
+      PressureGauge.addPressure(3);
       playUiTone(290, 0.08);
     },
     onPendulumHit: () => {
-      PressureGauge.addPressure(4);
+      PressureGauge.addPressure(2);
       playUiTone(420, 0.05);
     },
   });
@@ -728,31 +736,53 @@ function renderInteractables(ctx) {
 }
 
 /**
- * Render beginner-friendly introductory instructions on Level 1.
+ * Render clear level-specific instructions, stage progress, and struggle hints.
  * @param {CanvasRenderingContext2D} ctx
  */
-function renderIntroInstructions(ctx) {
-  if (!gameState.levelConfig || gameState.levelConfig.id !== 1) return;
+function renderLevelInstructions(ctx) {
+  const cfg = gameState.levelConfig;
+  if (!cfg) return;
 
   const bridge = BridgeManager.bridges[0];
   const isAligned = Boolean(bridge && bridge.aligned);
-  const line1 = isAligned
-    ? 'Bridge Aligned!'
-    : 'Step 1: Turn Micrometer Dial';
-  const line2 = isAligned
-    ? 'Watch the marble roll into GOAL.'
-    : 'Drag, Wheel, or Arrows to match TARGET.';
+
+  let line1 = `Level ${cfg.id}: ${cfg.name}`;
+  let line2 = cfg.hint || 'Match the Micrometer Dial to TARGET.';
+
+  if (cfg.stages && cfg.stages.length > 0) {
+    const activeStage =
+      cfg.stages.find((s) => gameState.roundsCompleted < s.targetRounds) ||
+      cfg.stages[cfg.stages.length - 1];
+    line1 = `${activeStage.name} (${gameState.roundsCompleted}/${cfg.requiredRounds})`;
+  } else if (isAligned) {
+    line1 = 'Bridge Aligned!';
+    line2 =
+      cfg.hasRotatingGears && !BridgeManager.gearWindowOpen
+        ? 'Wait for the green SAFE WINDOW bar...'
+        : 'Marble is clear to roll into GOAL!';
+  } else if (gameState.struggleTimer > 7.0) {
+    if (PressureGauge.zone === 'warning' || PressureGauge.zone === 'critical') {
+      line1 = 'Helpful Hint — Pressure High!';
+      line2 = 'Hold [V] or click the Pressure Gauge to vent steam.';
+    } else if (MicrometerDial.valueMm < MicrometerDial.targetMm) {
+      line1 = 'Helpful Hint — Too Low';
+      line2 = `Turn Dial Clockwise (Right/Up/D) toward ${MicrometerDial.targetMm.toFixed(1)} mm.`;
+    } else {
+      line1 = 'Helpful Hint — Too High';
+      line2 = `Turn Dial Counter-Clockwise (Left/Down/A) toward ${MicrometerDial.targetMm.toFixed(1)} mm.`;
+    }
+  }
 
   ctx.save();
   ctx.fillStyle = isAligned
     ? 'rgba(6, 78, 59, 0.88)'
     : 'rgba(15, 23, 42, 0.88)';
-  ctx.strokeStyle = isAligned ? '#34d399' : '#38bdf8';
+  ctx.strokeStyle = isAligned ? '#34d399' : cfg.theme.accent;
   ctx.lineWidth = 1.5;
 
   const boxX = 18;
   const boxY = 56;
-  const boxW = 285;
+  const boxW = 310;
   const boxH = 44;
 
   ctx.beginPath();
@@ -762,12 +792,12 @@ function renderIntroInstructions(ctx) {
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = isAligned ? '#6ee7b7' : '#7dd3fc';
-  ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = isAligned ? '#6ee7b7' : '#fcd34d';
+  ctx.font = '700 11px system-ui, -apple-system, sans-serif';
   ctx.fillText(line1, boxX + 12, boxY + 14);
 
   ctx.fillStyle = '#e2e8f0';
-  ctx.font = '500 11px system-ui, -apple-system, sans-serif';
+  ctx.font = '500 10.5px system-ui, -apple-system, sans-serif';
   ctx.fillText(line2, boxX + 12, boxY + 31);
   ctx.restore();
 }
@@ -951,7 +981,7 @@ function render(ctx) {
       renderInteractables(ctx);
       MarbleManager.render(ctx, gameState.levelConfig);
       renderHUD(ctx);
-      renderIntroInstructions(ctx);
+      renderLevelInstructions(ctx);
       break;
     case GAME_STATES.PAUSED:
       renderBackground(ctx);
@@ -990,22 +1020,33 @@ function render(ctx) {
       MarbleManager.render(ctx, gameState.levelConfig);
       renderHUD(ctx);
 
-      const progress = 1 - gameState.restorationTimer / 3.2;
-      const pulseR = 60 + progress * 340;
+      const progress = 1 - gameState.restorationTimer / 3.6;
+      const pulseR = 60 + progress * 380;
       ctx.save();
       const burst = ctx.createRadialGradient(480, 200, 10, 480, 200, pulseR);
-      burst.addColorStop(0, `rgba(253, 224, 71, ${(0.55 * (1 - progress * 0.5)).toFixed(2)})`);
+      burst.addColorStop(0, `rgba(253, 224, 71, ${(0.65 * (1 - progress * 0.45)).toFixed(2)})`);
+      burst.addColorStop(0.6, `rgba(251, 191, 36, ${(0.25 * (1 - progress * 0.5)).toFixed(2)})`);
       burst.addColorStop(1, 'rgba(251, 191, 36, 0)');
       ctx.fillStyle = burst;
       ctx.beginPath();
       ctx.arc(480, 200, pulseR, 0, Math.PI * 2);
       ctx.fill();
+
+      // Master Clock hands locking upright to 12:00
+      const lockAngle = GameUtils.lerp(-Math.PI * 0.35, -Math.PI / 2, GameUtils.easeOutCubic(progress));
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(480, 200);
+      ctx.lineTo(480 + Math.cos(lockAngle) * 85, 200 + Math.sin(lockAngle) * 85);
+      ctx.stroke();
       ctx.restore();
 
       renderCenteredPrompt(
         ctx,
         'Master Clock Restoring...',
-        'All Systems Synchronized — Pressure Normalized'
+        'All 5 Chambers Synchronized — Pressure Normalized'
       );
       break;
     }

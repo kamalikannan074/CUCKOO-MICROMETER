@@ -1,17 +1,17 @@
 # Cuckoo Micrometer
 
-**Cuckoo Micrometer** is a precision horology arcade puzzle game built with vanilla HTML5 Canvas, CSS3, and JavaScript. Calibrate clockwork bridges with a circular micrometer dial, navigate swinging pendulums and unsynchronized cuckoo weights, manage steam pressure, and restore the Master Clock across six escalating levels.
+**Cuckoo Micrometer** is a precision horology arcade puzzle game built with vanilla HTML5 Canvas, CSS3, and JavaScript. Calibrate clockwork bridges with a circular micrometer dial, navigate gentle pendulums and cuckoo weights, manage steam pressure, and restore the Master Clock across five unique, beginner-friendly levels.
 
 ---
 
-## How to Run (VS Code Live Server)
+## How to Run (VS Code Live Server & GitHub Pages)
 
 1. Open the project folder (`Cuckoo Micrometer`) in **Visual Studio Code**.
 2. Install or enable the **Live Server** extension (`ritwickdey.LiveServer`).
 3. Right-click `index.html` in the Explorer and select **Open with Live Server**.
-4. The game will launch in your default browser at `http://127.0.0.1:5500/index.html` (or your configured Live Server port).
+4. Or host the static files directly on **GitHub Pages**—no build step is required.
 
-> All graphics are rendered procedurally on the HTML5 2D Canvas and all sound effects/music are synthesized via the Web Audio API, so no external asset downloads or build steps are required.
+> All graphics are rendered procedurally on the HTML5 2D Canvas and all sound effects/music are synthesized via the Web Audio API, so no external asset downloads are needed.
 
 ---
 
@@ -34,23 +34,22 @@
 
 ## Game Rules & Mechanics
 
-1. **Bridge Calibration**: Turn the micrometer dial until the bridge height matches the level's `TARGET` millimeter value within the allowed tolerance (`±0.50 mm` in Level 1 down to `±0.08 mm` in Level 6).
-2. **Marble Routes**: Clockwork marbles roll from the upper loft(s) across the calibrated bridge(s) into the emerald `GOAL` cup(s). Misaligned bridges block or deflect marbles.
-3. **Pendulums & Cuckoo Weights**: From Level 2 onward, swinging pendulums and unsynchronized bobbing cuckoo weights can deflect marbles or temporarily obstruct the bridge.
-4. **Gearbox Windows**: From Level 4 onward, rotating gears open and close temporary alignment windows—deliveries must be timed when the gear window is open.
-5. **Pressure Gauge & Redline**: Pressure rises over time and spikes on misalignments, falls, or impacts. Vent pressure manually (`V` or click/hold gauge) and complete deliveries to vent `-24%`. Reaching **100% Pressure** triggers a **Redline Failure**.
+1. **Bridge Calibration**: Turn the micrometer dial until the bridge height matches the level's `TARGET` millimeter value (also shown by the target dot on the dial rim) within the allowed tolerance (`±0.75 mm` in Level 1 down to `±0.28 mm` in Level 5).
+2. **Marble Routes**: Clockwork marbles roll from the upper loft(s) across the calibrated bridge(s) into the emerald `GOAL` cup(s).
+3. **Pendulums & Cuckoo Weights**: Gentle swinging pendulums and slow cuckoo weights add timing variety from Level 2 onward.
+4. **Gearbox Windows**: In Levels 4 and 5, slow rotating gears open and close alignment windows with a clear green **SAFE WINDOW OPEN** timing bar.
+5. **Pressure Gauge & Redline**: Pressure rises gradually and can be vented anytime (`V` or click/hold gauge) as well as automatically (`-28%`) on each delivery. Reaching **100% Pressure** triggers a **Redline Failure**.
 6. **Progression & Saving**: Completing a level unlocks the next level and saves your best score in `localStorage`.
 
 ---
 
-## Levels
+## Levels (5 Total)
 
-1. **Level 1 — Clockmaker's Training Attic**: Two-node micrometer, stationary pendulums, no cuckoo weights, single marble route (`±0.50 mm`, 5 deliveries).
-2. **Level 2 — High-Pressure Cuckoo Chamber**: Moving pendulums, active cuckoo weights, dual counter-balanced bridge sections (`±0.30 mm`, 7 deliveries).
-3. **Level 3 — Twin Pendulum Laboratory**: Independent pendulum speeds, 3 micrometer nodes, dual opposing marble routes (`±0.18 mm`, 9 deliveries, both routes required).
-4. **Level 4 — Gearbox Bridge Maze**: Rotating gears with temporary alignment windows, 4 micrometer nodes, 3 moving bridge sections, limited adjustment attempts (`±0.12 mm`, 10 deliveries).
-5. **Level 5 — Cuckoo Chaos Tower**: 3 pendulums, 4 cuckoo weights, 5 micrometer nodes, interconnected bridge sections, pressure surge waves (`±0.10 mm`, 12 deliveries, 4+ per route).
-6. **Level 6 — Master Clock Restoration**: Central Master Clock, multiple gear systems, 4-section complex bridge network, full restoration sequence (`±0.08 mm`, 14 deliveries, 5+ per route).
+1. **Level 1 — Clockmaker's Training Attic**: Easy tutorial with stationary pendulums, no cuckoo weights, single marble route, and generous tolerance (`±0.75 mm`, 3 deliveries).
+2. **Level 2 — High-Pressure Cuckoo Chamber**: Gentle moving pendulums, 1 slow cuckoo weight, single simplified bridge, and pressure management (`±0.55 mm`, 4 deliveries).
+3. **Level 3 — Twin Pendulum Laboratory**: Two slow predictable pendulums and two marble routes with distinct objectives (Route A: 2, Route B: 3; `±0.45 mm`, 5 deliveries).
+4. **Level 4 — Gearbox Bridge Maze**: Slow rotating gears with long safe timing windows (`SAFE WINDOW OPEN` bar) and dual bridge calibration (`±0.35 mm`, 5 deliveries).
+5. **Level 5 — Master Clock Restoration**: Final 3-stage restoration challenge combining pendulums, gears, and dual routes (`Stage 1: Escapement Sync`, `Stage 2: Dual Route Balance`, `Stage 3: Master Lock-In`; `±0.28 mm`, 6 deliveries) culminating in the Master Clock Restoration victory animation.
 
 ---
 
@@ -62,13 +61,13 @@ Cuckoo Micrometer/
 ├── style.css           # Responsive 16:9 layout, glassmorphic menus, level cards & transitions
 ├── utils.js            # Math, geometry, easing, and time-formatting utilities (GameUtils)
 ├── audio.js            # Web Audio API procedural sound & music engine (SoundEngine)
-├── levels.js           # 6-level configurations (LEVEL_CONFIGS) & progress persistence (LevelProgressManager)
-├── environment.js      # Attic/Lab/Maze/Tower/Master Clock backdrops, platforms & gear collisions
+├── levels.js           # 5-level configurations (LEVEL_CONFIGS) & progress persistence (LevelProgressManager)
+├── environment.js      # Attic/Lab/Maze/Master Clock backdrops, platforms & gear collisions
 ├── input.js            # Keyboard, pointer, repeat-prevention & station selection (InputManager)
-├── micrometer.js       # Circular dial rotation, limits & attempt tracking (MicrometerDial)
+├── micrometer.js       # Circular dial rotation, target marker, limits & attempt tracking (MicrometerDial)
 ├── bridges.js          # Adjustable/interconnected bridge sections & gear alignment windows (BridgeManager)
 ├── pendulums.js        # Harmonic pendulum physics & collision boundaries (PendulumManager)
-├── cuckoo_weights.js   # Unsynchronized weight cycles, bridge obstruction & predictors (CuckooWeightManager)
+├── cuckoo_weights.js   # Cuckoo weight cycles, bridge obstruction & predictors (CuckooWeightManager)
 ├── marbles.js          # Marble gravity, rolling, platform/weight/gear/goal collisions (MarbleManager)
 ├── pressure.js         # Central pressure gauge, warning/critical zones & redline failure (PressureGauge)
 ├── game.js             # Main game state, requestAnimationFrame loop, HUD & screen transitions

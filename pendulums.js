@@ -19,21 +19,21 @@ const PendulumManager = {
       id: 'left_pendulum',
       pivotX: 225,
       pivotY: 62,
-      length: 210,
-      maxAngle: 0.56,
-      baseSpeed: 2.0,
+      length: 196,
+      maxAngle: 0.4,
+      baseSpeed: 1.15,
       phase: 0,
-      bobRadius: 18,
+      bobRadius: 16,
     },
     {
       id: 'right_pendulum',
       pivotX: 735,
       pivotY: 62,
-      length: 210,
-      maxAngle: 0.56,
-      baseSpeed: 2.35,
+      length: 196,
+      maxAngle: 0.4,
+      baseSpeed: 1.35,
       phase: Math.PI * 0.65,
-      bobRadius: 18,
+      bobRadius: 16,
     },
   ],
 
@@ -49,12 +49,12 @@ const PendulumManager = {
       const startAngle = this.stationary
         ? 0
         : Math.sin(cfg.phase) * cfg.maxAngle;
-      // On Level 3+, give twin pendulums clearly independent speeds for sync challenges
+      // On Level 3+, give twin pendulums predictable, gentle independent speeds
       const levelSpeed =
         levelConfig && levelConfig.id >= 3
           ? idx === 0
-            ? 1.72
-            : 2.68
+            ? 1.15
+            : 1.45
           : cfg.baseSpeed;
       return {
         ...cfg,
@@ -69,18 +69,17 @@ const PendulumManager = {
       };
     });
 
-    // Add a 3rd distinct center-upper escapement pendulum on Level 5 (or Level 4+)
-    if (levelConfig && levelConfig.id >= 4) {
-      const isChaosTower = levelConfig.id >= 5;
+    // On Level 5 (Master Clock Restoration), add a gentle upper center pendulum
+    if (levelConfig && levelConfig.hasMasterClock) {
       const centerCfg = {
         id: 'center_pendulum',
         pivotX: 480,
         pivotY: 62,
-        length: isChaosTower ? 136 : 126,
-        maxAngle: isChaosTower ? 0.5 : 0.44,
-        baseSpeed: isChaosTower ? 3.25 : 2.9,
+        length: 120,
+        maxAngle: 0.34,
+        baseSpeed: 1.65,
         phase: 1.1,
-        bobRadius: isChaosTower ? 15 : 14,
+        bobRadius: 13,
       };
       const initAngle = Math.sin(centerCfg.phase) * centerCfg.maxAngle;
       this.pendulums.push({

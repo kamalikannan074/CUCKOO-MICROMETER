@@ -11,40 +11,40 @@ const CuckooWeightManager = {
 
   defaultConfigs: [
     {
+      id: 'weight_bridge',
+      x: 450,
+      topY: 62,
+      minY: 162,
+      maxY: 274, // Gently dips near the center bridge without locking it out
+      speed: 1.05,
+      phase: 0.4,
+      cycleType: 'dwell_oscillate',
+      width: 18,
+      height: 30,
+    },
+    {
       id: 'weight_left',
       x: 300,
       topY: 62,
       minY: 135,
-      maxY: 220,
-      speed: 1.43,
-      phase: 0.4,
+      maxY: 215,
+      speed: 0.95,
+      phase: 2.1,
       cycleType: 'sine',
       width: 18,
-      height: 32,
-    },
-    {
-      id: 'weight_bridge',
-      x: 450,
-      topY: 62,
-      minY: 180,
-      maxY: 298, // Descends low enough to obstruct the center bridge span
-      speed: 1.91,
-      phase: 2.3,
-      cycleType: 'dwell_oscillate',
-      width: 18,
-      height: 34,
+      height: 30,
     },
     {
       id: 'weight_right',
       x: 612,
       topY: 62,
-      minY: 215,
-      maxY: 325,
-      speed: 2.27,
+      minY: 210,
+      maxY: 310,
+      speed: 1.15,
       phase: 4.1,
-      cycleType: 'sawtooth_drop', // Slow clockwork lift, brisk weighted descent
+      cycleType: 'sawtooth_drop',
       width: 18,
-      height: 32,
+      height: 30,
     },
   ],
 
@@ -52,30 +52,18 @@ const CuckooWeightManager = {
    * Initialize cuckoo weights for the active level.
    */
   reset(levelConfig) {
-    this.active = Boolean(levelConfig && levelConfig.hasCuckooWeights !== false);
+    this.active = Boolean(levelConfig && levelConfig.hasCuckooWeights);
     if (!this.active) {
       this.weights = [];
       return;
     }
 
     const mult = levelConfig ? levelConfig.speedMultiplier : 1.0;
-    const configs = [...this.defaultConfigs];
-
-    // Add a 4th active cuckoo weight in Level 5 (Cuckoo Chaos Tower)
-    if (levelConfig && levelConfig.id >= 5) {
-      configs.push({
-        id: 'weight_tower_aux',
-        x: 528,
-        topY: 62,
-        minY: 165,
-        maxY: 288,
-        speed: 2.55,
-        phase: 1.2,
-        cycleType: 'sawtooth_drop',
-        width: 16,
-        height: 30,
-      });
-    }
+    const count =
+      levelConfig && typeof levelConfig.cuckooWeightCount === 'number'
+        ? GameUtils.clamp(levelConfig.cuckooWeightCount, 1, this.defaultConfigs.length)
+        : 1;
+    const configs = this.defaultConfigs.slice(0, count);
 
     this.weights = configs.map((cfg) => ({
       ...cfg,

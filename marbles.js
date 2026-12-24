@@ -93,10 +93,12 @@ const MarbleManager = {
       if (forcedRoute !== null) {
         routeIdx = forcedRoute;
       } else {
-        // Prioritize whichever route still needs completion if one is at 0
-        if (this.routeCompletions.A === 0 && this.routeCompletions.B > 0) {
+        const obj = (levelConfig && levelConfig.routeObjectives) || { A: 1, B: 1 };
+        const needA = this.routeCompletions.A < obj.A;
+        const needB = this.routeCompletions.B < obj.B;
+        if (needA && !needB) {
           routeIdx = 0;
-        } else if (this.routeCompletions.B === 0 && this.routeCompletions.A > 0) {
+        } else if (needB && !needA) {
           routeIdx = 1;
         } else {
           routeIdx = this.nextRouteIndex % 2;
@@ -479,12 +481,8 @@ const MarbleManager = {
     for (let gIdx = 0; gIdx < goalCups.length; gIdx += 1) {
       const d = goalCups[gIdx];
       const routeKey = gIdx === 0 ? 'A' : 'B';
-      const minReq =
-        levelConfig && levelConfig.id >= 6
-          ? 5
-          : levelConfig && levelConfig.id >= 5
-            ? 4
-            : 1;
+      const obj = (levelConfig && levelConfig.routeObjectives) || { A: 1, B: 1 };
+      const minReq = obj[routeKey] || 1;
       const count = this.routeCompletions[routeKey];
       const routeDone = count >= minReq;
 
@@ -504,10 +502,8 @@ const MarbleManager = {
       const label =
         routes >= 2
           ? routeDone
-            ? `${routeKey} ${count} ✓`
-            : minReq > 1
-              ? `${routeKey} ${count}/${minReq}`
-              : `GOAL ${routeKey}`
+            ? `${routeKey} ${count}/${minReq} ✓`
+            : `${routeKey} ${count}/${minReq}`
           : 'GOAL';
       ctx.fillText(label, d.x + d.width / 2, d.y + d.height / 2);
       ctx.restore();

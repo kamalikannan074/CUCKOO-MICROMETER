@@ -20,93 +20,21 @@ const BridgeManager = {
     MicrometerDial.setTarget(initialTargetMm);
     const sections = levelConfig && levelConfig.bridgeSections ? levelConfig.bridgeSections : 1;
 
-    if (sections >= 4) {
-      // Level 6: Four-section complex bridge network
-      this.bridges = [
-        {
-          id: 'bridge_n1',
-          x: 310,
-          y: 284,
-          width: 62,
-          height: 14,
-          narrowInset: 6,
-          minY: 244,
-          maxY: 324,
-          mode: 'direct',
-          oscillateAmp: 9,
-          oscillateSpeed: 2.3,
-          phase: 0,
-          targetMm: initialTargetMm,
-          errorMm: 0,
-          aligned: false,
-        },
-        {
-          id: 'bridge_n2',
-          x: 382,
-          y: 284,
-          width: 62,
-          height: 14,
-          narrowInset: 6,
-          minY: 244,
-          maxY: 324,
-          mode: 'oscillate',
-          oscillateAmp: 12,
-          oscillateSpeed: 2.7,
-          phase: 1.2,
-          targetMm: initialTargetMm,
-          errorMm: 0,
-          aligned: false,
-        },
-        {
-          id: 'bridge_n3',
-          x: 454,
-          y: 284,
-          width: 62,
-          height: 14,
-          narrowInset: 6,
-          minY: 244,
-          maxY: 324,
-          mode: 'counter',
-          oscillateAmp: 12,
-          oscillateSpeed: 2.7,
-          phase: 2.4,
-          targetMm: initialTargetMm,
-          errorMm: 0,
-          aligned: false,
-        },
-        {
-          id: 'bridge_n4',
-          x: 526,
-          y: 284,
-          width: 62,
-          height: 14,
-          narrowInset: 6,
-          minY: 244,
-          maxY: 324,
-          mode: 'direct',
-          oscillateAmp: 9,
-          oscillateSpeed: 2.3,
-          phase: 3.6,
-          targetMm: initialTargetMm,
-          errorMm: 0,
-          aligned: false,
-        },
-      ];
-    } else if (sections === 3) {
-      // Level 4: Three moving bridge sections across the Gearbox Bridge Maze
+    if (sections >= 3) {
+      // Level 5: Three interconnected bridge sections (tight 2px gaps for smooth rolling)
       this.bridges = [
         {
           id: 'bridge_section_left',
-          x: 312,
+          x: 316,
           y: 284,
-          width: 84,
+          width: 88,
           height: 14,
-          narrowInset: 8,
+          narrowInset: 4,
           minY: 244,
           maxY: 324,
           mode: 'direct',
-          oscillateAmp: 10,
-          oscillateSpeed: 2.2,
+          oscillateAmp: 6,
+          oscillateSpeed: 1.4,
           phase: 0,
           targetMm: initialTargetMm,
           errorMm: 0,
@@ -114,16 +42,16 @@ const BridgeManager = {
         },
         {
           id: 'bridge_section_center',
-          x: 410,
+          x: 406,
           y: 284,
-          width: 84,
+          width: 88,
           height: 14,
-          narrowInset: 8,
+          narrowInset: 4,
           minY: 244,
           maxY: 324,
           mode: 'oscillate',
-          oscillateAmp: 14,
-          oscillateSpeed: 2.6,
+          oscillateAmp: 8,
+          oscillateSpeed: 1.6,
           phase: 1.5,
           targetMm: initialTargetMm,
           errorMm: 0,
@@ -131,16 +59,16 @@ const BridgeManager = {
         },
         {
           id: 'bridge_section_right',
-          x: 508,
+          x: 496,
           y: 284,
-          width: 84,
+          width: 88,
           height: 14,
-          narrowInset: 8,
+          narrowInset: 4,
           minY: 244,
           maxY: 324,
           mode: 'counter',
-          oscillateAmp: 10,
-          oscillateSpeed: 2.2,
+          oscillateAmp: 6,
+          oscillateSpeed: 1.4,
           phase: 3.1,
           targetMm: initialTargetMm,
           errorMm: 0,
@@ -148,15 +76,15 @@ const BridgeManager = {
         },
       ];
     } else if (sections === 2) {
-      // Multi-section counter-balanced calibration bridges
+      // Level 4: Dual calibration bridge sections
       this.bridges = [
         {
           id: 'bridge_section_left',
-          x: 316,
+          x: 318,
           y: 284,
-          width: 124,
+          width: 132,
           height: 14,
-          narrowInset: 10,
+          narrowInset: 4,
           minY: 244,
           maxY: 324,
           mode: 'direct',
@@ -166,14 +94,14 @@ const BridgeManager = {
         },
         {
           id: 'bridge_section_right',
-          x: 464,
+          x: 452,
           y: 284,
-          width: 124,
+          width: 132,
           height: 14,
-          narrowInset: 10,
+          narrowInset: 4,
           minY: 244,
           maxY: 324,
-          mode: 'counter', // Levels up with left section only at targetMm
+          mode: 'counter',
           targetMm: initialTargetMm,
           errorMm: 0,
           aligned: false,
@@ -205,10 +133,10 @@ const BridgeManager = {
    * Pick a calibration target in mm within safe mechanical range.
    */
   pickTargetMm(levelConfig) {
-    const id = levelConfig ? levelConfig.id : 1;
-    // Keep targets within 6.0 .. 15.0 mm so bridge sits cleanly between loft and right shelf
-    const raw = GameUtils.randomRange(6.5, 14.5);
-    return Math.round(raw * 10) / 10 + (id % 2 === 0 ? 0.05 : 0);
+    void levelConfig;
+    // Pick clean 0.5 mm increments in a comfortable range (7.0 .. 13.5 mm)
+    const steps = Math.floor(GameUtils.randomRange(0, 14));
+    return 7.0 + steps * 0.5;
   },
 
   /**
@@ -247,19 +175,20 @@ const BridgeManager = {
 
     this.animTime = (this.animTime || 0) + dt;
 
-    // Level 4: Connect rotating gear state to temporary alignment windows
+    // Level 4 & 5: Connect slow rotating gear state to long, predictable alignment windows
     const hasGears = Boolean(levelConfig && levelConfig.hasRotatingGears);
     let gearWave = 0;
     if (hasGears) {
-      // ~5s cycle: ~65% open alignment window, ~35% gear-shift phase
-      const cycle = (this.animTime * 0.2) % 1;
-      this.gearWindowOpen = cycle < 0.65;
+      const cycleSeconds = (levelConfig && levelConfig.gearCycleSeconds) || 8.0;
+      const openRatio = (levelConfig && levelConfig.gearWindowRatio) || 0.78;
+      const cycle = (this.animTime / cycleSeconds) % 1;
+      this.gearWindowOpen = cycle < openRatio;
       this.gearWindowProgress = this.gearWindowOpen
-        ? cycle / 0.65
-        : (cycle - 0.65) / 0.35;
+        ? cycle / openRatio
+        : (cycle - openRatio) / (1 - openRatio);
       gearWave = this.gearWindowOpen
         ? 0
-        : Math.sin((cycle - 0.65) / 0.35 * Math.PI) * 24;
+        : Math.sin(((cycle - openRatio) / (1 - openRatio)) * Math.PI) * 16;
     } else {
       this.gearWindowOpen = true;
       this.gearWindowProgress = 0;
@@ -445,11 +374,39 @@ const BridgeManager = {
         ctx.fillStyle = b.aligned ? '#6ee7b7' : '#fcd34d';
         const statusLabel =
           levelConfig && levelConfig.hasRotatingGears && !this.gearWindowOpen
-            ? `GEAR SHIFTING — WINDOW CLOSED`
+            ? `GEAR SHIFTING — WAIT FOR GREEN WINDOW`
             : b.aligned
               ? `TARGET ${b.targetMm.toFixed(2)} mm  [ALIGNED]`
               : `TARGET ${b.targetMm.toFixed(2)} mm  (±${tolerance.toFixed(2)} mm)`;
         ctx.fillText(statusLabel, spanCenterX, b.y - 58);
+
+        // Visual safe-timing indicator bar when rotating gears are active (Level 4 & 5)
+        if (levelConfig && levelConfig.hasRotatingGears) {
+          const barW = 160;
+          const barH = 6;
+          const barX = spanCenterX - barW / 2;
+          const barY = b.y - 52;
+          const remaining = 1 - this.gearWindowProgress;
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.beginPath();
+          ctx.roundRect(barX, barY, barW, barH, 3);
+          ctx.fill();
+
+          ctx.fillStyle = this.gearWindowOpen ? '#34d399' : '#fb7185';
+          ctx.beginPath();
+          ctx.roundRect(barX, barY, Math.max(4, barW * remaining), barH, 3);
+          ctx.fill();
+
+          ctx.fillStyle = this.gearWindowOpen ? '#a7f3d0' : '#fecdd3';
+          ctx.font = '700 9px system-ui, -apple-system, sans-serif';
+          ctx.textBaseline = 'top';
+          ctx.fillText(
+            this.gearWindowOpen ? 'SAFE WINDOW OPEN' : 'GEAR SHIFTING',
+            spanCenterX,
+            barY + 8
+          );
+        }
       }
 
       ctx.restore();

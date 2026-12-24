@@ -1,23 +1,28 @@
 'use strict';
 
 /**
- * Level configuration definitions for Cuckoo Micrometer.
- * Each level defines pacing, precision tolerance, and visual theme parameters.
+ * Level configuration definitions for Cuckoo Micrometer (5 Levels).
+ * Each level is designed to be distinct, beginner-friendly, and progressively engaging.
  */
 const LEVEL_CONFIGS = [
   {
     id: 1,
     name: "Clockmaker's Training Attic",
-    description: 'Two-node micrometer, stationary pendulums, and one marble route.',
-    targetScore: 500,
-    requiredRounds: 5,
-    timeLimit: 60,
-    tolerance: 0.5, // mm
-    cuckooInterval: 4.5, // seconds
-    speedMultiplier: 1.0,
+    description: 'Easy tutorial: learn micrometer controls and guide marbles to the goal.',
+    hint: 'Turn the Micrometer Dial (Drag, Wheel, or Arrows) until the bridge aligns with TARGET.',
+    targetScore: 450,
+    requiredRounds: 3,
+    timeLimit: 90,
+    tolerance: 0.75, // Generous beginner tolerance (mm)
+    cuckooInterval: 6.0,
+    speedMultiplier: 0.85,
+    pressureRiseMultiplier: 0.35,
     stationaryPendulums: true,
     hasCuckooWeights: false,
+    hasRotatingGears: false,
+    hasMasterClock: false,
     micrometerNodes: 2,
+    bridgeSections: 1,
     marbleRoutes: 1,
     theme: {
       background: '#181c24',
@@ -27,17 +32,22 @@ const LEVEL_CONFIGS = [
   {
     id: 2,
     name: 'High-Pressure Cuckoo Chamber',
-    description: 'Moving pendulums, active cuckoo weights, and dual bridge sections.',
-    targetScore: 1000,
-    requiredRounds: 7,
-    timeLimit: 65,
-    tolerance: 0.3,
-    cuckooInterval: 3.8,
-    speedMultiplier: 1.2,
+    description: 'Gentle moving pendulums, one cuckoo weight, and pressure management.',
+    hint: 'Watch the slow cuckoo weight and hold [V] (or click the gauge) if pressure rises.',
+    targetScore: 750,
+    requiredRounds: 4,
+    timeLimit: 95,
+    tolerance: 0.55,
+    cuckooInterval: 5.5,
+    speedMultiplier: 0.8,
+    pressureRiseMultiplier: 0.65,
     stationaryPendulums: false,
     hasCuckooWeights: true,
+    cuckooWeightCount: 1,
+    hasRotatingGears: false,
+    hasMasterClock: false,
     micrometerNodes: 2,
-    bridgeSections: 2,
+    bridgeSections: 1,
     marbleRoutes: 1,
     theme: {
       background: '#1a1b26',
@@ -47,18 +57,23 @@ const LEVEL_CONFIGS = [
   {
     id: 3,
     name: 'Twin Pendulum Laboratory',
-    description: 'Two independent pendulums, three micrometer nodes, and dual marble routes.',
-    targetScore: 1600,
-    requiredRounds: 9,
-    timeLimit: 70,
-    tolerance: 0.18,
-    cuckooInterval: 3.2,
-    speedMultiplier: 1.45,
+    description: 'Two slow predictable pendulums and two marble routes with separate objectives.',
+    hint: 'Complete both Route A (Right Cup: 2) and Route B (Left Cup: 3) objectives.',
+    targetScore: 1200,
+    requiredRounds: 5,
+    timeLimit: 100,
+    tolerance: 0.45,
+    cuckooInterval: 5.0,
+    speedMultiplier: 0.85,
+    pressureRiseMultiplier: 0.7,
     stationaryPendulums: false,
-    hasCuckooWeights: true,
+    hasCuckooWeights: false,
+    hasRotatingGears: false,
+    hasMasterClock: false,
     micrometerNodes: 3,
-    bridgeSections: 2,
+    bridgeSections: 1,
     marbleRoutes: 2,
+    routeObjectives: { A: 2, B: 3 },
     theme: {
       background: '#15182b',
       accent: '#a78bfa',
@@ -67,20 +82,26 @@ const LEVEL_CONFIGS = [
   {
     id: 4,
     name: 'Gearbox Bridge Maze',
-    description: 'Rotating gears, four micrometer nodes, and moving bridge sections.',
-    targetScore: 2400,
-    requiredRounds: 10,
-    timeLimit: 80,
-    tolerance: 0.12,
-    cuckooInterval: 2.6,
-    speedMultiplier: 1.55,
+    description: 'Slow rotating gears with long, clear safe alignment windows.',
+    hint: 'Align the dual bridge and cross during the green SAFE WINDOW indicator.',
+    targetScore: 1600,
+    requiredRounds: 5,
+    timeLimit: 105,
+    tolerance: 0.35,
+    cuckooInterval: 5.0,
+    speedMultiplier: 0.9,
+    pressureRiseMultiplier: 0.75,
     stationaryPendulums: false,
-    hasCuckooWeights: true,
+    hasCuckooWeights: false,
     hasRotatingGears: true,
+    gearSpeedMultiplier: 0.45,
+    gearCycleSeconds: 8.0,
+    gearWindowRatio: 0.78,
+    hasMasterClock: false,
     micrometerNodes: 4,
-    bridgeSections: 3,
+    bridgeSections: 2,
     marbleRoutes: 2,
-    maxAdjustments: 25,
+    routeObjectives: { A: 2, B: 2 },
     theme: {
       background: '#1b141d',
       accent: '#fb7185',
@@ -88,46 +109,34 @@ const LEVEL_CONFIGS = [
   },
   {
     id: 5,
-    name: 'Cuckoo Chaos Tower',
-    description: 'Three pendulums, multiple cuckoo weights, and interconnected tower bridges.',
-    targetScore: 3500,
-    requiredRounds: 12,
-    timeLimit: 90,
-    tolerance: 0.1,
-    cuckooInterval: 2.2,
-    speedMultiplier: 1.7,
+    name: 'Master Clock Restoration',
+    description: 'Final 3-stage challenge combining pendulums, gears, and dual routes.',
+    hint: 'Complete all 3 restoration stages to synchronize and restore the Master Clock!',
+    targetScore: 2400,
+    requiredRounds: 6,
+    timeLimit: 120,
+    tolerance: 0.28,
+    cuckooInterval: 4.8,
+    speedMultiplier: 0.95,
+    pressureRiseMultiplier: 0.8,
     stationaryPendulums: false,
     hasCuckooWeights: true,
+    cuckooWeightCount: 1,
     hasRotatingGears: true,
+    gearSpeedMultiplier: 0.5,
+    gearCycleSeconds: 8.0,
+    gearWindowRatio: 0.78,
+    hasMasterClock: true,
     interconnectedBridges: true,
     micrometerNodes: 5,
     bridgeSections: 3,
     marbleRoutes: 2,
-    maxAdjustments: 28,
-    theme: {
-      background: '#17111a',
-      accent: '#f97316',
-    },
-  },
-  {
-    id: 6,
-    name: 'Master Clock Restoration',
-    description: 'Restore the central Master Clock across complex bridge networks, gears, pendulums, and weights.',
-    targetScore: 5000,
-    requiredRounds: 14,
-    timeLimit: 100,
-    tolerance: 0.08,
-    cuckooInterval: 2.0,
-    speedMultiplier: 1.85,
-    stationaryPendulums: false,
-    hasCuckooWeights: true,
-    hasRotatingGears: true,
-    hasMasterClock: true,
-    interconnectedBridges: true,
-    micrometerNodes: 5,
-    bridgeSections: 4,
-    marbleRoutes: 2,
-    maxAdjustments: 30,
+    routeObjectives: { A: 3, B: 3 },
+    stages: [
+      { name: 'Stage 1: Escapement Sync', targetRounds: 2 },
+      { name: 'Stage 2: Dual Route Balance', targetRounds: 4 },
+      { name: 'Stage 3: Master Lock-In', targetRounds: 6 },
+    ],
     theme: {
       background: '#14121d',
       accent: '#fbbf24',
@@ -167,7 +176,13 @@ const LevelProgressManager = {
         );
       }
       if (parsed.completedLevels && typeof parsed.completedLevels === 'object') {
-        this.completedLevels = parsed.completedLevels;
+        const cleaned = Object.create(null);
+        for (let id = 1; id <= LEVEL_CONFIGS.length; id += 1) {
+          if (parsed.completedLevels[id]) {
+            cleaned[id] = parsed.completedLevels[id];
+          }
+        }
+        this.completedLevels = cleaned;
       }
     } catch (err) {
       void err;
