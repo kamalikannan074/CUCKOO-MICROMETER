@@ -137,6 +137,7 @@ const MarbleManager = {
       for (let j = i + 1; j < this.marbles.length; j += 1) {
         const b = this.marbles[j];
         if (b.state !== 'active') continue;
+        if (a.route !== b.route) continue;
 
         const dx = b.x - a.x;
         const dy = b.y - a.y;

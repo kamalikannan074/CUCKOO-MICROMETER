@@ -57,16 +57,11 @@ const GameEnvironment = {
   ],
 
   /**
-   * Check whether a circular entity { x, y, radius } collides with any active maze gear (Level 4+).
+   * Maze gears are decorative only; return null so marbles pass freely.
    */
   checkGearCollision(circle, levelConfig) {
-    if (!levelConfig || !levelConfig.hasRotatingGears) return null;
-    for (const gear of this.mazeGears) {
-      const dist = GameUtils.distance(circle.x, circle.y, gear.x, gear.y);
-      if (dist < circle.radius + gear.radius) {
-        return gear;
-      }
-    }
+    void circle;
+    void levelConfig;
     return null;
   },
 
