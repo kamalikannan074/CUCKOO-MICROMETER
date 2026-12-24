@@ -390,7 +390,6 @@ function updatePlaying(dt) {
     onMisaligned: () => {
       gameState.streak = 0;
       gameState.struggleTimer += 2.0;
-      PressureGauge.addPressure(3);
       playUiTone(290, 0.08);
     },
     onPendulumHit: () => {
